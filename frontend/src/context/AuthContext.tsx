@@ -30,8 +30,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setUser(null);
     };
 
-    const refreshUser = async () => {
-        setUser(await authApi.getMe());
+    const refreshUser = async (): Promise<User> => {
+        const fresh = await authApi.getMe();
+        setUser(fresh);
+        return fresh;
     };
 
     return (

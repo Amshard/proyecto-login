@@ -691,7 +691,9 @@ body:has(.stc-login-page) #root {
   width: 100%;
   background-color: rgb(187, 187, 187);
   table-layout: fixed;
-  border-collapse: collapse;
+  /* Separate borders so each header cell carries its own lines while sticky; collapsed ones stay behind on scroll. */
+  border-collapse: separate;
+  border-spacing: 0;
   font-size: 14px;
   box-shadow: inset 0 0 10px rgba(0, 0, 0, 0.50);
 }
@@ -702,6 +704,7 @@ body:has(.stc-login-page) #root {
   background: var(--stc-naranja);
   padding: 8px 12px;
   border: 1px solid black;
+  border-left-width: 0;
   position: sticky;
   top: 0;
   z-index: 1;
@@ -730,12 +733,14 @@ body:has(.stc-login-page) #root {
 
 .stc-table td {
   padding: 8px 12px;
-  border: 1px solid var(--stc-borde-gris);
+  border: 0 solid var(--stc-borde-gris);
+  border-width: 0 1px 1px 0;
   cursor: default;
 }
 
 .stc-table th:first-child,
 .stc-table td:first-child {
+  border-left-width: 1px;
   border-left-color: black;
 }
 

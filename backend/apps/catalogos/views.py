@@ -191,27 +191,33 @@ class _Rechazo(Exception):
 def _rol_a_respaldar(cursor):
     """The rol Grava backs up, as the old FrmRespaldo/ModFunciones: the rol vigente, or once it is ROLADO the next
     rol (1>2>3>4>1, with Rol 1 looked up in the next year). Its año is the year of its fecha_fin."""
-    cursor.execute('SELECT id_rol_anual, meses_q_califica, fecha_ini, fecha_fin, estatus_roldescansos FROM rolvigente')
+    cursor.execute('SELECT id_rol_anual, nombre_rol, meses_q_califica, fecha_ini, fecha_fin, estatus_roldescansos FROM rolvigente')
     vigente = cursor.fetchone()
     if not vigente:
         raise _Rechazo('No existe el registro del rol vigente, Haga su asignación ...')
-    rol_num, meses, fecha_ini, fecha_fin, estatus = vigente
+    rol_num, nombre, meses, fecha_ini, fecha_fin, estatus = vigente
     if (estatus or '').strip().upper() == 'ROLADO':
+        if not fecha_fin:
+            raise _Rechazo('Falta Fecha Final del Rol Vigente. No se guardó nada.')
         anio, rol_num = (fecha_fin.year + 1, 1) if rol_num >= 4 else (fecha_fin.year, rol_num + 1)
         cursor.execute(
-            'SELECT meses_q_califica, fecha_ini, fecha_fin FROM [cat_rolesdelaño] WHERE [id_año] = %s AND id_rol_anual = %s',
+            'SELECT nombre_rol, meses_q_califica, fecha_ini, fecha_fin FROM [cat_rolesdelaño] WHERE [id_año] = %s AND id_rol_anual = %s',
             [anio, rol_num],
         )
         siguiente = cursor.fetchone()
         if not siguiente:
             raise _Rechazo('No esta dado de alta el ROL Siguiente')
-        meses, fecha_ini, fecha_fin = siguiente
+        nombre, meses, fecha_ini, fecha_fin = siguiente
+    faltan = [campo for campo, valor in (('Nombre del Rol', nombre), ('Fecha Inicial', fecha_ini), ('Fecha Final', fecha_fin),
+                                         ('Meses Califica', meses)) if not str(valor or '').strip()]
+    if faltan:
+        raise _Rechazo(f'Falta {", ".join(faltan)} del Rol. No se guardó nada.')
     return {
         'anio': fecha_fin.year,
         'rol_num': rol_num,
         'fecha_ini': fecha_ini,
         'fecha_fin': fecha_fin,
-        'meses': (meses or '').strip() or None,
+        'meses': meses.strip(),
     }
 
 
