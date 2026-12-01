@@ -140,8 +140,8 @@
 }
 
 .stc-table-usuarios th:nth-child(1),
-.stc-table-usuarios th:nth-child(5),
-.stc-table-usuarios th:nth-child(6) {
+.stc-table-usuarios th:nth-child(4),
+.stc-table-usuarios th:nth-child(5) {
   width: 60px;
 }
 
@@ -149,7 +149,6 @@
   width: 80px;
 }
 
-.stc-table-usuarios th:nth-child(3),
-.stc-table-usuarios th:nth-child(7) {
+.stc-table-usuarios th:nth-child(6) {
   width: 20%;
 }

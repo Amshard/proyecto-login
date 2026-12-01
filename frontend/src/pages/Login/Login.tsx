@@ -58,7 +58,8 @@ export default function Login() {
                         <form onSubmit={handleSubmit}>
                             {[
                                 { id: 'id_usuario', label: 'Cuenta de acceso', type: 'text', value: accessId, set: setAccessId, maxLength: 60 },
-                                { id: 'password', label: 'Contraseña', type: 'password', value: password, set: setPassword },
+                                // No value: an uncontrolled password box keeps the typed text out of the HTML (browser's Elements panel).
+                                { id: 'password', label: 'Contraseña', type: 'password', set: setPassword },
                             ].map(({ id, label, set, ...input }) => (
                                 <div className="stc-field-row" key={id}>
                                     <label className="stc-field-label" htmlFor={id}>

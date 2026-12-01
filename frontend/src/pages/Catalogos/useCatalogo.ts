@@ -32,6 +32,8 @@ export const recarga = (...loads: (() => Promise<unknown>)[]) => () => {
 interface FormOptions<T> {
     required?: (keyof T)[];
     noUpper?: (keyof T)[];
+    /** Fields left empty when a row is selected, such as a password. */
+    noFill?: (keyof T)[];
     fields?: { key: string; label: string; isKey?: boolean }[];
     checks?: Partial<Record<keyof T, (value: string, form: T) => string | undefined>>;
 }
@@ -57,7 +59,7 @@ export function useCatalogoForm<T extends { [K in keyof T]: string }>(empty: T, 
         const next = { ...empty };
         for (const key of Object.keys(empty) as (keyof T & string)[]) {
             const value = values[key];
-            if (value == null) continue;
+            if (value == null || options.noFill?.includes(key)) continue;
             const text = String(value);
             (next as Record<string, string>)[key] = /^\d{4}-\d{2}-\d{2}T/.test(text) ? text.slice(0, 10) : text;
         }

@@ -50,7 +50,7 @@ const rolForm = (rol: RolVigente | null | undefined): Record<RespaldoKey, string
     estado: rol ? (texto(rol.estatus_roldescansos).trim().toUpperCase() === 'ROLADO' ? 'ROLADO' : 'NO ROLADO') : '',
 });
 
-const reemplazo = ({ anio, rol_num }: { anio: number; rol_num: number }) => `El Rol ${rol_num} ${anio} Ya Fue Gravado ¿Desea Reemplazarlo?`;
+const reemplazo = ({ anio, rol_num }: { anio: number; rol_num: number }) => `El Rol ${anio} ${rol_num} Ya Fue Gravado ¿Desea Reemplazarlo?`;
 
 const CAMPOS: [RespaldoKey, string][] = [
     ['rol1', 'Año'],
@@ -62,7 +62,6 @@ const CAMPOS: [RespaldoKey, string][] = [
     ['estado', 'Estado'],
 ];
 
-/** Alerts the empty fields of the rol and returns true when any is missing, so nothing is saved. */
 const falta = (rol: Record<RespaldoKey, string>) => {
     const faltan = CAMPOS.filter(([key]) => !rol[key].trim()).map(([, campo]) => campo);
     if (faltan.length === 0) return false;
@@ -70,14 +69,12 @@ const falta = (rol: Record<RespaldoKey, string>) => {
     return true;
 };
 
-/** The rol vigente as shown, and the next rol Grava saves once it is ROLADO. */
 const estado = (rolVigente: RolVigente | null | undefined, rolesDelAnio: RolDelAnio[]) => {
     const vigente = rolForm(rolVigente);
     const anio = Number(vigente.rol1);
     const num = Number(vigente.rol2);
     const [anioSig, numSig] = num >= 4 ? [anio + 1, 1] : [anio, num + 1];
     const proximo = rolesDelAnio.find((r) => r.anio === anioSig && r.id_rol_anual === numSig);
-    // As the old FrmRespaldo: once the rol vigente is ROLADO, Grava shows and saves the next rol, marked ROLADO.
     const siguienteForm = proximo
         ? rolForm({ ...proximo, estatus_roldescansos: 'ROLADO' })
         : { ...rolForm(null), rol1: String(anioSig), rol2: String(numSig), estado: 'NO ROLADO' };
@@ -86,7 +83,6 @@ const estado = (rolVigente: RolVigente | null | undefined, rolesDelAnio: RolDelA
 
 const pintado = () => new Promise<void>((resolve) => requestAnimationFrame(() => setTimeout(resolve, 0)));
 
-/** Waits for the progress bar's 0.2s width transition to finish. */
 const llenado = () => new Promise<void>((resolve) => setTimeout(resolve, 250));
 
 const fecha = (value: string | null) => (value ? ddmmyyyy(value.slice(0, 10)) : '');
@@ -120,10 +116,8 @@ export default function RespaldaRolVigente() {
         recarga(recargaRows, recargaOcupados, recargaRolesDelAnio, refreshUser)();
     };
 
-    //const rol = `${vigente.rol1} Rol ${vigente.rol2}`;
 
     const respalda = async () => {
-        // Decided from the rol vigente, next rol and history as they are in the database now, not as last loaded.
         let historico: RolHist[];
         let fresco: ReturnType<typeof estado>;
         try {
@@ -138,21 +132,18 @@ export default function RespaldaRolVigente() {
             return;
         }
         recargaOcupados().catch(() => {});
-        // A full bar from an earlier save is emptied before any question; it only fills once the save starts.
         setProgreso(0);
         await pintado();
         const { vigente, rolado, anioSig, numSig, proximo, siguienteForm } = fresco;
         if (falta(vigente)) return;
         const aRespaldar = rolado ? siguienteForm : vigente;
         const datos = { anio: Number(aRespaldar.rol1), rol_num: Number(aRespaldar.rol2) };
-        // Checked against the history grid first, so an already saved rol asks to replace instead of to save.
         const gravado = historico.some((r) => r.rol_anio === datos.anio && r.rol_num === datos.rol_num);
         if (rolado) {
-            if (!window.confirm(`El rol vigente ya fué rolado, a partir de este momento los cambios se guardarán en el Rol ${numSig} ${anioSig} ¿Desea respaldar?`)) {
+            if (!window.confirm(`El rol vigente ya fué rolado, a partir de este momento los cambios se guardarán en el Rol ${anioSig} ${numSig} ¿Desea respaldar?`)) {
                 cancela();
                 return;
             }
-            // Only after OK the boxes show the next rol; with none registered they keep the rol vigente.
             if (!proximo) {
                 window.alert('No esta dado de alta el ROL Siguiente');
                 return;
@@ -180,7 +171,6 @@ export default function RespaldaRolVigente() {
     };
 
     const guarda = async (datos: RespaldoRol) => {
-        // The server answers in one request, so the bar creeps toward 90% while it works and fills on success.
         let avance = 0;
         const avanza = () => {
             setProgreso(0);
@@ -196,7 +186,6 @@ export default function RespaldaRolVigente() {
             try {
                 respaldados = await respaldaRolVigente(datos);
             } catch (error) {
-                // Saved by someone else since the grid was loaded: the bar empties while asking.
                 if (!isConflict(error)) throw error;
                 termina(0);
                 await pintado();
@@ -214,7 +203,7 @@ export default function RespaldaRolVigente() {
         }
         termina(100);
         await llenado();
-        window.alert(`Se respaldaron ${respaldados} lugares del Rol.`);
+        window.alert(`Se respaldaron ${respaldados} lugares del Rol ${datos.anio} ${datos.rol_num}.`);
         setProgreso(0);
         recarga(recargaRows, recargaOcupados)();
     };

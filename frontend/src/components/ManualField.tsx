@@ -1,4 +1,4 @@
-import { Fragment, useState, type CSSProperties } from 'react';
+import { Fragment, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 
 export interface ManualFieldConfig<T extends string = string> {
     id: string;
@@ -37,9 +37,17 @@ export function ManualField<T extends string>({ config, value, onChange, readOnl
     const [open, setOpen] = useState(false);
     const locked = config.readOnly || readOnly;
     const showOptions = open && !locked && !!config.options?.length;
+    // A password box isn't controlled: React would copy the typed text into the HTML as value="…",
+    // readable in the browser's Elements panel. Only the DOM property is set, and only when the form changes it.
+    const oculto = config.type === 'password';
+    const ref = useRef<HTMLInputElement>(null);
+    useLayoutEffect(() => {
+        if (oculto && ref.current && ref.current.value !== value) ref.current.value = value;
+    }, [oculto, value]);
 
     const input = (
         <input
+            ref={ref}
             id={config.id}
             className="stc-field-input"
             type={config.type ?? 'text'}
@@ -48,7 +56,7 @@ export function ManualField<T extends string>({ config, value, onChange, readOnl
             min={config.minDate}
             max={config.maxDate}
             readOnly={locked}
-            value={value}
+            value={oculto ? undefined : value}
             onChange={(e) => {
                 let next = e.target.value;
                 if (config.inputMode === 'numeric') next = next.replace(/\D/g, '');

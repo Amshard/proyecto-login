@@ -32,7 +32,8 @@ class UserSerializer(serializers.ModelSerializer):
 
 
 class UsuarioSerializer(serializers.ModelSerializer):
-    password = serializers.CharField(required=False, allow_blank=True, max_length=16)
+    # Write-only: passwords are received on Guardar/Modificar but never sent back to the browser.
+    password = serializers.CharField(required=False, allow_blank=True, max_length=16, write_only=True)
     estatus = serializers.ChoiceField(choices=['A', 'B'])
     tipo_usuario = serializers.ChoiceField(choices=['1', '2', '3'])
 

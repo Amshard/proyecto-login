@@ -63,7 +63,7 @@ export default function ChangePassword() {
                                                 id={name}
                                                 className="stc-field-input"
                                                 type="password"
-                                                value={values[name]}
+                                                // No value: uncontrolled, so the typed text stays out of the HTML (browser's Elements panel).
                                                 onChange={(e) => setValues({ ...values, [name]: e.target.value })}
                                                 required
                                             />

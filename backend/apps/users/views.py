@@ -1,6 +1,8 @@
+import re
 from datetime import datetime
 
 from django.contrib.auth import get_user_model
+from django.db import connection
 from rest_framework import generics, status
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -50,7 +52,7 @@ class ChangePasswordView(APIView):
 
 
 class UsuarioListView(generics.ListAPIView):
-    """GET the users; POST adds one. A new user must change the password on first login."""
+    """GET the users; POST adds one, dated today in fecha_alta and fecha_modif, with fecha_baja NULL unless created as BAJA."""
 
     queryset = User.objects.order_by('id_usuario')
     serializer_class = UsuarioSerializer
@@ -63,16 +65,18 @@ class UsuarioListView(generics.ListAPIView):
             return Response({'detail': 'Ya existe un usuario con esa clave.'}, status=status.HTTP_409_CONFLICT)
         if not data.get('password'):
             return Response({'detail': 'El campo Password está vacío.'}, status=status.HTTP_400_BAD_REQUEST)
-        user = User(**data, sistema='TAQUILLA', usuario_alta=request.user.id_usuario, fecha_alta=datetime.now())
-        if user.estatus == 'B':
-            user.fecha_baja = user.fecha_alta
+        # As the old system's INSERT: alta and modif get today's date; baja is NULL for an ACTIVO user and today for a BAJA one.
+        hoy = datetime.now()
+        user = User(
+            **data, sistema='TAQUILLA', usuario_alta=request.user.id_usuario,
+            fecha_alta=hoy, fecha_baja=hoy if data['estatus'] == 'B' else None, fecha_modif=hoy,
+        )
         user.save(force_insert=True)
         return Response(self.get_serializer(user).data, status=status.HTTP_201_CREATED)
 
 
 class UsuarioItemView(APIView):
-    """PUT changes the name, type, status or password; DELETE removes the user. Nobody can delete themselves.
-    A new password makes the user change it on the next login."""
+    """PUT changes the name, type, status or password, dated today; DELETE removes the user. Nobody can delete themselves."""
 
     def get_user(self, id_usuario):
         return User.objects.filter(id_usuario=id_usuario).first()
@@ -87,25 +91,37 @@ class UsuarioItemView(APIView):
         user.nombre = data.get('nombre', user.nombre)
         user.tipo_usuario = data.get('tipo_usuario', user.tipo_usuario)
         user.descri_usuario = data.get('descri_usuario', user.descri_usuario)
+        # As the old system's UPDATE: modif is always today, and baja is today only when saved as BAJA;
+        # otherwise fecha_baja is left as it was.
+        hoy = datetime.now()
+        user.sistema = 'TAQUILLA'
         user.usuario_modif = request.user.id_usuario
-        estatus = data.get('estatus', user.estatus)
-        if estatus != user.estatus:
-            user.fecha_baja = datetime.now() if estatus == 'B' else None
-        user.estatus = estatus
-        password = data.get('password')
-        if password and password != user.password:
-            user.password = password
-            user.fecha_modif = None
-        user.save(update_fields=[
-            'nombre', 'tipo_usuario', 'descri_usuario', 'estatus', 'fecha_baja', 'password', 'fecha_modif', 'usuario_modif',
-        ])
+        user.fecha_modif = hoy
+        user.estatus = data.get('estatus', user.estatus)
+        campos = ['nombre', 'tipo_usuario', 'descri_usuario', 'estatus', 'sistema', 'fecha_modif', 'usuario_modif']
+        if user.estatus == 'B':
+            user.fecha_baja = hoy
+            campos.append('fecha_baja')
+        if data.get('password'):
+            user.password = data['password']
+            campos.append('password')
+        user.save(update_fields=campos)
         return Response(UsuarioSerializer(user).data)
 
     def delete(self, request, id_usuario):
+        # As the old system: DELETE FROM usuarios WHERE id_usuario = Val(TxtUsuario.Text).
+        id_usuario = _val(id_usuario)
         if id_usuario == request.user.id_usuario:
             return Response({'detail': 'No puede eliminar su propio usuario.'}, status=status.HTTP_400_BAD_REQUEST)
-        user = self.get_user(id_usuario)
-        if user is None:
-            return Response(status=status.HTTP_404_NOT_FOUND)
-        user.delete()
+        # Plain SQL: the ORM's delete also clears django_admin_log, a table this database doesn't have.
+        with connection.cursor() as cursor:
+            cursor.execute('DELETE FROM usuarios WHERE id_usuario = %s', [id_usuario])
+            if cursor.rowcount == 0:
+                return Response(status=status.HTTP_404_NOT_FOUND)
         return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+def _val(texto):
+    """VB's Val() as text: the leading digits without leading zeros, '0' when there are none."""
+    digitos = re.match(r'\s*(\d*)', texto).group(1)
+    return str(int(digitos)) if digitos else '0'

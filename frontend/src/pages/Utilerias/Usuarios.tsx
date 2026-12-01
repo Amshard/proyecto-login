@@ -9,7 +9,6 @@ import {
     codeField,
     labelLeft,
     layoutProps,
-    recarga,
     tablaProps,
     textField,
     useCatalogoForm,
@@ -41,21 +40,20 @@ const TIPOS = [
 
 const nombreTipo = (tipo: string) => TIPOS.find((t) => t.value === tipo)?.label ?? '';
 
-const password = textField('password', 'Password', 150, { maxLength: 16 });
+const password = textField('password', 'Password', 150, { maxLength: 15 });
 const nombre = textField('nombre', 'Nombre', 460, { maxLength: 60 });
 
 const FIELDS = [
-    { ...codeField('id_usuario', 'Usuario', 5, { width: 50, wrap: 70 }), isKey: true, autoComplete: 'off' },
+    { ...codeField('id_usuario', 'Usuario', 5, { width: 50, wrap: 70, numeric: true }), isKey: true, autoComplete: 'off' },
     { ...password, type: 'password', autoComplete: 'new-password', inputStyle: { ...password.inputStyle, textTransform: 'none' as const } },
     { ...nombre, inputStyle: { ...nombre.inputStyle, width: nombre.inputStyle?.maxWidth }, breakAfter: true },
     { ...codeField('estatus', 'Estatus: Activo/Baja', 1, { width: 15, wrap: 60, allowedChars: 'AB' }), options: ESTATUS },
     { ...codeField('tipo_usuario', 'Tipo de Usuario', 1, { width: 15, wrap: 100, allowedChars: '123' }), options: TIPOS },
-    textField('descri_usuario', 'Descripcion', 200, { maxLength: 20 }),
+    { ...textField('descri_usuario', 'Descripcion', 200, { maxLength: 20 }), readOnly: true },
 ].map(labelLeft);
 
 const COLUMNS: Column<Usuario>[] = [
     { header: 'Usuario', cell: (r) => r.id_usuario, center: true },
-    { header: 'Password', cell: (r) => r.password },
     { header: 'Nombre', cell: (r) => r.nombre },
     { header: 'Edo', cell: (r) => r.estatus, center: true },
     { header: 'Tipo', cell: (r) => r.tipo_usuario, center: true },
@@ -64,8 +62,6 @@ const COLUMNS: Column<Usuario>[] = [
 
 const formToUsuario = (form: UsuarioForm, previous?: Usuario): Usuario => {
     const hoy = isoDate();
-    const cambiaEstatus = form.estatus !== (previous?.estatus ?? 'A');
-    const cambiaPassword = !!form.password && form.password !== previous?.password;
     return {
         id_usuario: form.id_usuario,
         nombre: form.nombre,
@@ -74,16 +70,21 @@ const formToUsuario = (form: UsuarioForm, previous?: Usuario): Usuario => {
         descri_usuario: form.descri_usuario || null,
         password: form.password || undefined,
         fecha_alta: previous ? previous.fecha_alta : hoy,
-        fecha_baja: cambiaEstatus ? (form.estatus === 'B' ? hoy : null) : (previous?.fecha_baja ?? null),
-        fecha_modif: previous && !cambiaPassword ? previous.fecha_modif : null,
+        // As the server saves it: modif is today on every save, and baja is today when saved as BAJA.
+        // An ACTIVO user keeps the fecha_baja it had (NULL when new).
+        fecha_baja: form.estatus === 'B' ? hoy : (previous?.fecha_baja ?? null),
+        fecha_modif: hoy,
     };
 };
 
 export default function Usuarios() {
-    const [rows, setRows, recargaRows] = useCatalogoRows(getUsuarios);
+    const [rows, setRows] = useCatalogoRows(getUsuarios);
     const catalogoForm = useCatalogoForm(EMPTY_FORM, {
+        // Every field must be filled to Guardar or Modificar, checked in the order they appear. Password is
+        // only required to Guardar: left empty on Modificar, the user keeps the password they have.
         required: ['id_usuario', 'nombre', 'estatus', 'tipo_usuario', 'descri_usuario'],
         noUpper: ['password'],
+        noFill: ['password'],
         fields: FIELDS,
     });
     const { form, keyChange, updateField } = catalogoForm;
@@ -92,7 +93,6 @@ export default function Usuarios() {
         update: updateUsuario,
         remove: (r) => deleteUsuario(r.id_usuario),
         describe: (r) => `Usuario ${r.id_usuario}`,
-        savedNote: () => 'El usuario deberá cambiar su password al iniciar sesión.',
     });
 
     const onSave = async () => {
@@ -116,7 +116,6 @@ export default function Usuarios() {
 
     return (
         <CatalogoLayout
-            onActualizar={recarga(recargaRows)}
             tabLabel="Catálogo de Usuarios"
             statusLabel="Catálogo de Usuarios"
             {...layoutProps(rows, catalogoForm, actions)}
