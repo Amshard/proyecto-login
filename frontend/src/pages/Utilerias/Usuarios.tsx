@@ -55,13 +55,14 @@ const FIELDS = [
 const COLUMNS: Column<Usuario>[] = [
     { header: 'Usuario', cell: (r) => r.id_usuario, center: true },
     { header: 'Nombre', cell: (r) => r.nombre },
-    { header: 'Edo', cell: (r) => r.estatus, center: true },
+    { header: 'Estatus', cell: (r) => r.estatus, center: true },
     { header: 'Tipo', cell: (r) => r.tipo_usuario, center: true },
     { header: 'Descripcion', cell: (r) => r.descri_usuario },
 ];
 
 const formToUsuario = (form: UsuarioForm, previous?: Usuario): Usuario => {
     const hoy = isoDate();
+    const cambiaEstatus = form.estatus !== previous?.estatus;
     return {
         id_usuario: form.id_usuario,
         nombre: form.nombre,
@@ -69,11 +70,11 @@ const formToUsuario = (form: UsuarioForm, previous?: Usuario): Usuario => {
         tipo_usuario: form.tipo_usuario,
         descri_usuario: form.descri_usuario || null,
         password: form.password || undefined,
-        fecha_alta: previous ? previous.fecha_alta : hoy,
-        // As the server saves it: modif is today on every save, and baja is today when saved as BAJA.
-        // An ACTIVO user keeps the fecha_baja it had (NULL when new).
-        fecha_baja: form.estatus === 'B' ? hoy : (previous?.fecha_baja ?? null),
-        fecha_modif: hoy,
+        // As the server saves it: alta is today when new or changed to ACTIVO, baja is today when new as BAJA or
+        // changed to BAJA, and modif is NULL when new and today when modified. Otherwise alta and baja stay as they were.
+        fecha_alta: !previous || (cambiaEstatus && form.estatus === 'A') ? hoy : previous.fecha_alta,
+        fecha_baja: cambiaEstatus && form.estatus === 'B' ? hoy : (previous?.fecha_baja ?? null),
+        fecha_modif: previous ? hoy : null,
     };
 };
 
@@ -93,6 +94,7 @@ export default function Usuarios() {
         update: updateUsuario,
         remove: (r) => deleteUsuario(r.id_usuario),
         describe: (r) => `Usuario ${r.id_usuario}`,
+        savedNote: () => 'El usuario deberá cambiar su password al iniciar sesión.',
     });
 
     const onSave = async () => {
@@ -111,7 +113,7 @@ export default function Usuarios() {
 
     const tableColumns = useMemo<Column<Usuario>[]>(() => {
         const regOf = new Map(rows.map((row, i) => [row, i + 1]));
-        return [{ header: 'Reg', cell: (r) => regOf.get(r), center: true }, ...COLUMNS];
+        return [{ header: 'Registro', cell: (r) => regOf.get(r), center: true }, ...COLUMNS];
     }, [rows]);
 
     return (

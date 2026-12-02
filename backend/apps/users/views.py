@@ -52,7 +52,8 @@ class ChangePasswordView(APIView):
 
 
 class UsuarioListView(generics.ListAPIView):
-    """GET the users; POST adds one, dated today in fecha_alta and fecha_modif, with fecha_baja NULL unless created as BAJA."""
+    """GET the users; POST adds one, dated today in fecha_alta, with fecha_baja NULL unless created as BAJA.
+    fecha_modif stays NULL, so a new user must change the password on first login."""
 
     queryset = User.objects.order_by('id_usuario')
     serializer_class = UsuarioSerializer
@@ -65,11 +66,11 @@ class UsuarioListView(generics.ListAPIView):
             return Response({'detail': 'Ya existe un usuario con esa clave.'}, status=status.HTTP_409_CONFLICT)
         if not data.get('password'):
             return Response({'detail': 'El campo Password está vacío.'}, status=status.HTTP_400_BAD_REQUEST)
-        # As the old system's INSERT: alta and modif get today's date; baja is NULL for an ACTIVO user and today for a BAJA one.
+        # alta gets today's date and modif stays NULL; baja is NULL for an ACTIVO user and today for a BAJA one.
         hoy = datetime.now()
         user = User(
             **data, sistema='TAQUILLA', usuario_alta=request.user.id_usuario,
-            fecha_alta=hoy, fecha_baja=hoy if data['estatus'] == 'B' else None, fecha_modif=hoy,
+            fecha_alta=hoy, fecha_baja=hoy if data['estatus'] == 'B' else None, fecha_modif=None,
         )
         user.save(force_insert=True)
         return Response(self.get_serializer(user).data, status=status.HTTP_201_CREATED)
@@ -91,17 +92,22 @@ class UsuarioItemView(APIView):
         user.nombre = data.get('nombre', user.nombre)
         user.tipo_usuario = data.get('tipo_usuario', user.tipo_usuario)
         user.descri_usuario = data.get('descri_usuario', user.descri_usuario)
-        # As the old system's UPDATE: modif is always today, and baja is today only when saved as BAJA;
-        # otherwise fecha_baja is left as it was.
+        # modif is always today. alta is today only when changed from BAJA to ACTIVO, and baja only when
+        # changed from ACTIVO to BAJA; otherwise both are left as they were.
         hoy = datetime.now()
         user.sistema = 'TAQUILLA'
         user.usuario_modif = request.user.id_usuario
         user.fecha_modif = hoy
+        estatus_anterior = user.estatus
         user.estatus = data.get('estatus', user.estatus)
         campos = ['nombre', 'tipo_usuario', 'descri_usuario', 'estatus', 'sistema', 'fecha_modif', 'usuario_modif']
-        if user.estatus == 'B':
-            user.fecha_baja = hoy
-            campos.append('fecha_baja')
+        if user.estatus != estatus_anterior:
+            if user.estatus == 'B':
+                user.fecha_baja = hoy
+                campos.append('fecha_baja')
+            else:
+                user.fecha_alta = hoy
+                campos.append('fecha_alta')
         if data.get('password'):
             user.password = data['password']
             campos.append('password')

@@ -2,6 +2,7 @@ from datetime import datetime
 
 from django.contrib.auth import get_user_model
 from rest_framework import serializers
+from rest_framework.exceptions import AuthenticationFailed, PermissionDenied
 from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
 
 from apps.users.models import RolVigente
@@ -49,7 +50,14 @@ class UsuarioSerializer(serializers.ModelSerializer):
 
 class CustomTokenObtainPairSerializer(TokenObtainPairSerializer):
     def validate(self, attrs):
-        data = super().validate(attrs)
+        try:
+            data = super().validate(attrs)
+        except AuthenticationFailed:
+            # Told only to whoever knows the password; anyone else gets the same answer as for a wrong account.
+            user = User.objects.filter(id_usuario=attrs['id_usuario']).first()
+            if user and user.estatus == 'B' and user.check_password(attrs['password']):
+                raise PermissionDenied('El usuario está dado de BAJA, no puede ingresar.')
+            raise
         data['user'] = UserSerializer(self.user).data
         return data
 

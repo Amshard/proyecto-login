@@ -32,6 +32,9 @@ def _fetch(sql, params=()):
 class CatalogoListView(generics.ListAPIView):
     """GET the catalog; POST inserts a row, stamping usuario_alta / fecha_alta."""
 
+    # The audit columns a POST stamps and the SQL for each; %s is the logged-in user.
+    auditoria = {'usuario_alta': '%s', 'fecha_alta': 'GETDATE()', 'usuario_modif': 'NULL', 'fecha_modif': 'NULL'}
+
     def post(self, request):
         model = self.queryset.model
         keys = _keys(model)
@@ -45,8 +48,8 @@ class CatalogoListView(generics.ListAPIView):
         placeholders = ['%s'] * len(columns)
         values = list(data.values())
         if model not in UNAUDITED:
-            columns += ['usuario_alta', 'fecha_alta', 'usuario_modif', 'fecha_modif']
-            placeholders += ['%s', 'GETDATE()', 'NULL', 'NULL']
+            columns += self.auditoria.keys()
+            placeholders += self.auditoria.values()
             values.append(request.user.id_usuario)
         with connection.cursor() as cursor:
             cursor.execute(
@@ -55,6 +58,12 @@ class CatalogoListView(generics.ListAPIView):
             )
         created = model.objects.get(**{key: data[key] for key in keys})
         return Response(self.get_serializer(created).data, status=status.HTTP_201_CREATED)
+
+
+class ParametroListView(CatalogoListView):
+    """As the old system, the INSERT has no modif columns and fecha_alta is today without the time."""
+
+    auditoria = {'usuario_alta': '%s', 'fecha_alta': 'CAST(GETDATE() AS date)'}
 
 
 def _list_view(model, *ordering, base=CatalogoListView):
@@ -70,13 +79,13 @@ EstacionListView = _list_view(models.Estacion, 'id_linea', 'id_estacion')
 DescansoListView = _list_view(models.Descanso, 'id_descansos')
 PersonalGacetaListView = _list_view(models.PersonalGaceta, 'exp')
 TaquillaListView = _list_view(models.Taquilla, 'id_taquilla', 'turno')
-AntiguedadStcListView = _list_view(models.AntiguedadStc, 'clave')
-AsistenciaListView = _list_view(models.Asistencia, 'clave')
-PuntualidadListView = _list_view(models.Puntualidad, 'clave')
-RolesLineaTurnoListView = _list_view(models.RolesLineaTurno, 'clave')
-FaltanteEfectivoListView = _list_view(models.FaltanteEfectivo, 'clave')
-FrecuenciaFeListView = _list_view(models.FrecuenciaFe, 'clave')
-SancionesListView = _list_view(models.Sanciones, 'clave')
+AntiguedadStcListView = _list_view(models.AntiguedadStc, 'clave', base=ParametroListView)
+AsistenciaListView = _list_view(models.Asistencia, 'clave', base=ParametroListView)
+PuntualidadListView = _list_view(models.Puntualidad, 'clave', base=ParametroListView)
+RolesLineaTurnoListView = _list_view(models.RolesLineaTurno, 'clave', base=ParametroListView)
+FaltanteEfectivoListView = _list_view(models.FaltanteEfectivo, 'clave', base=ParametroListView)
+FrecuenciaFeListView = _list_view(models.FrecuenciaFe, 'clave', base=ParametroListView)
+SancionesListView = _list_view(models.Sanciones, 'clave', base=ParametroListView)
 RolDelAnioListView = _list_view(models.RolDelAnio, 'anio', 'id_rol_anual')
 CatorcenaListView = _list_view(models.Catorcena, 'anio', 'id_catorcena')
 PeriodoVacacionalListView = _list_view(models.PeriodoVacacional, 'anio', 'id_periodovac')
@@ -291,6 +300,8 @@ class CatalogoItemView(APIView):
 
     model = None
     links: tuple[tuple[str, tuple[str, ...], str], ...] = ()
+    # The audit columns a PUT stamps and the SQL for each; %s is the logged-in user.
+    auditoria = {'usuario_modif': '%s', 'fecha_modif': 'GETDATE()'}
 
     def setup(self, request, *args, **kwargs):
         super().setup(request, *args, **kwargs)
@@ -311,7 +322,7 @@ class CatalogoItemView(APIView):
         assignments = [f'{column} = %s' for column in _columns(self.model, changes)]
         values = list(changes.values())
         if self.model not in UNAUDITED:
-            assignments += ['usuario_modif = %s', 'fecha_modif = GETDATE()']
+            assignments += [f'{column} = {sql}' for column, sql in self.auditoria.items()]
             values.append(request.user.id_usuario)
         if assignments:
             with connection.cursor() as cursor:
@@ -334,8 +345,14 @@ class CatalogoItemView(APIView):
         return Response(status=status.HTTP_204_NO_CONTENT)
 
 
-def _item_view(model, *links):
-    return type(f'{model.__name__}ItemView', (CatalogoItemView,), {'model': model, 'links': links})
+class ParametroItemView(CatalogoItemView):
+    """As the old system, fecha_modif is today without the time."""
+
+    auditoria = {'fecha_modif': 'CAST(GETDATE() AS date)', 'usuario_modif': '%s'}
+
+
+def _item_view(model, *links, base=CatalogoItemView):
+    return type(f'{model.__name__}ItemView', (base,), {'model': model, 'links': links})
 
 
 PermanenciaItemView = _item_view(
@@ -359,13 +376,13 @@ TaquillaItemView = _item_view(
     ('rol_taquilla', ('id_taquilla', 'turno'), 'Existe en el Rol de Taquilla, Primero debe darla de baja en el Rol'),
 )
 PersonalGacetaItemView = _item_view(models.PersonalGaceta)
-AntiguedadStcItemView = _item_view(models.AntiguedadStc)
-AsistenciaItemView = _item_view(models.Asistencia)
-PuntualidadItemView = _item_view(models.Puntualidad)
-RolesLineaTurnoItemView = _item_view(models.RolesLineaTurno)
-FaltanteEfectivoItemView = _item_view(models.FaltanteEfectivo)
-FrecuenciaFeItemView = _item_view(models.FrecuenciaFe)
-SancionesItemView = _item_view(models.Sanciones)
+AntiguedadStcItemView = _item_view(models.AntiguedadStc, base=ParametroItemView)
+AsistenciaItemView = _item_view(models.Asistencia, base=ParametroItemView)
+PuntualidadItemView = _item_view(models.Puntualidad, base=ParametroItemView)
+RolesLineaTurnoItemView = _item_view(models.RolesLineaTurno, base=ParametroItemView)
+FaltanteEfectivoItemView = _item_view(models.FaltanteEfectivo, base=ParametroItemView)
+FrecuenciaFeItemView = _item_view(models.FrecuenciaFe, base=ParametroItemView)
+SancionesItemView = _item_view(models.Sanciones, base=ParametroItemView)
 RolDelAnioItemView = _item_view(models.RolDelAnio)
 CatorcenaItemView = _item_view(models.Catorcena)
 PeriodoVacacionalItemView = _item_view(models.PeriodoVacacional)

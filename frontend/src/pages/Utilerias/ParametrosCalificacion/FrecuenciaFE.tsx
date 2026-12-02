@@ -9,7 +9,6 @@ export default function FrecuenciaFE() {
             statusLabel="Frecuencia de Faltante de Efectivo"
             claveLabel="Frecuencia"
             claveHeader="Frecuencia"
-            describe="frecuencia"
             puntosEnteros
             tableTitle="Frecuencia 4%"
             footerTitle="RptFrecuenciaFE"

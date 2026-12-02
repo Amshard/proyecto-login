@@ -14,7 +14,7 @@ export default function FaltanteEfectivo() {
             statusLabel="Faltante de Efectivo $"
             claveLabel="Monto"
             claveHeader="Monto"
-            describe="rango"
+            claveDigitos="123456789"
             montos={MONTOS}
             puntosEnteros
             tableTitle="Faltante de Efectivo 6%"

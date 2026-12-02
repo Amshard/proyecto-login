@@ -176,12 +176,18 @@ export const deleteTaquilla = (id: string, turno: string) => deleteRow('taquilla
 export const deletePersonalTaquilla = (expediente: number) => deleteRow('personal-taquilla', expediente);
 export const deletePersonalGaceta = (exp: number) => deleteRow('personal-gaceta', exp);
 
+/** The number as stored in a SQL real, without the digits its conversion to double adds (8.35 arrives as 8.350000381469727). */
+const exacto = (value: number) => {
+    const iguales = [6, 7, 8, 9].map((digits) => Number(value.toPrecision(digits)));
+    return iguales.find((n) => Math.fround(n) === value) ?? value;
+};
+
 const parametroApi = (collection: string) => {
     const get = getRows<Parametro>(collection);
     return {
         get: async () =>
             (await get()).map(
-                (p) => Object.fromEntries(Object.entries(p).map(([key, value]) => [key, Math.round(value * 100) / 100])) as Parametro
+                (p) => Object.fromEntries(Object.entries(p).map(([key, value]) => [key, exacto(value)])) as Parametro
             ),
         create: (data: Parametro) => createRow(collection, data),
         update: (data: Parametro) => updateRow([collection, data.clave], data),

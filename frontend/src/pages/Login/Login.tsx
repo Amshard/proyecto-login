@@ -18,7 +18,13 @@ export default function Login() {
             const user = await login({ id_usuario: accessId, password });
             onSuccess(user.must_change_password);
         } catch (err) {
-            const status = axios.isAxiosError(err) ? err.response?.status : undefined;
+            const response = axios.isAxiosError(err) ? err.response : undefined;
+            const status = response?.status;
+            // 403: the account and password are right, but the user is in BAJA.
+            if (status === 403 && response?.data?.detail) {
+                window.alert(response.data.detail);
+                return;
+            }
             window.alert(
                 status === 401 || status === 400 ? 'Cuenta o contraseña incorrecta' : 'Ocurrió un error, intenta de nuevo'
             );
