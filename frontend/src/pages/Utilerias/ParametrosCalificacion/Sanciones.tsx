@@ -7,11 +7,13 @@ export default function Sanciones() {
             api={sancionesApi}
             tabLabel="Sanciones"
             statusLabel="Sanciones"
+            pdfSubtitle="SANCIONES (Meritos)"
             claveLabel="Sanciones"
-            claveHeader="Sanciones"
+            claveHeader="Sanciones 5%"
             tableTitle="Sanciones 5%"
             nota="Amonestaciones, Notas de Demérito o Suspensiones"
             footerTitle="RptSanciones"
+            reportTitle="Catálogo de Sanciones"
         />
     );
 }

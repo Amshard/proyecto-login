@@ -20,7 +20,6 @@ import {
     dateField,
     expedienteField,
     layoutProps,
-    recarga,
     tablaProps,
     textField,
     useCatalogoForm,
@@ -108,9 +107,9 @@ const REPORT_OPTIONS = Object.keys(REPORTS);
 const focusField = (id: string) => setTimeout(() => document.getElementById(id)?.focus());
 
 export default function CatalogoPersonal() {
-    const [rows, setRows, recargaRows] = useCatalogoRows(getPersonalTaquilla);
-    const [rolRows, setRolRows, recargaRolRows] = useCatalogoRows(getRolTaquilla);
-    const [sinCtoRows, , recargaSinCtoRows] = useCatalogoRows(getSinCto);
+    const [rows, setRows] = useCatalogoRows(getPersonalTaquilla);
+    const [rolRows, setRolRows] = useCatalogoRows(getRolTaquilla);
+    const [sinCtoRows] = useCatalogoRows(getSinCto);
     const [numero, setNumero] = useState('');
     const [showRol, setShowRol] = useState(false);
     const [reportOption, setReportOption] = useState(REPORT_OPTIONS[0]);
@@ -229,7 +228,6 @@ export default function CatalogoPersonal() {
 
     return (
         <CatalogoLayout
-            onActualizar={recarga(recargaRows, recargaRolRows, recargaSinCtoRows)}
             tabLabel="Personal de Taquilla"
             statusLabel="Catalogo Personal de Taquilla"
             reportTitle="Catálogo de Personal de Taquilla"

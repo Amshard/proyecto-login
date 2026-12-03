@@ -5,7 +5,7 @@ export const reporteTab = (titulo: string, onGenerar: () => void) => ({
             <fieldset className="stc-report-options stc-report-frame">
                 <legend className="stc-report-options-title">{titulo}</legend>
                 <button type="button" className="stc-btn stc-generar-reporte-btn" onClick={onGenerar}>
-                    Generar Reporte
+                    Ver Reporte
                 </button>
             </fieldset>
         </div>

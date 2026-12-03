@@ -69,7 +69,7 @@ export default function CatalogoLayout<R>({
     reportButton,
     onReportButton,
     reportActions,
-    reportLabel = 'Generar reporte',
+    reportLabel = 'Ver reporte',
     reportTitle = statusLabel,
     fields,
     overlay,

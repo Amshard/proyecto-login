@@ -104,7 +104,6 @@ export default function PeriodosVacacionales() {
             actions={
                 <SideButtons
                     buttons={[
-                        { label: 'Actualizar' },
                         { label: 'Limpiar', onClick: limpiar },
                     ]}
                 />

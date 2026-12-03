@@ -27,6 +27,12 @@ export interface PdfSection<R> {
     pageBreak?: boolean;
 }
 
+/** Splits the rows into separate tables side by side, each with its title as the first column's header. */
+export interface PdfTables<R> {
+    key: (row: R) => string;
+    title: (row: R) => string;
+}
+
 export interface PdfReport<R> {
     title: string;
     subtitle?: string;
@@ -47,6 +53,7 @@ export interface PdfReport<R> {
     fontSize?: number;
     rowsAlignWith?: string;
     group?: PdfGroup<R>;
+    tables?: PdfTables<R>;
     sections?: PdfSection<R>[];
     keepTogether?: boolean;
     showCount?: boolean;
@@ -76,6 +83,7 @@ const SUBTITLE_SPACE = 14;
 const COUNT_LINE_GAP = 18;
 
 type TableLabel = { content: string; styles: Partial<Styles>; fromSection: boolean };
+type TableArea = { pageTop?: number; left?: number; right?: number; firstHeader?: string };
 
 function splitBy<R>(rows: R[], key: (row: R) => string): R[][] {
     const runs: R[][] = [];
@@ -106,6 +114,7 @@ function buildCatalogoPdfBlob<R>({
     fontSize = 10,
     rowsAlignWith,
     group,
+    tables,
     sections = [],
     keepTogether = false,
     showCount = true,
@@ -117,7 +126,7 @@ function buildCatalogoPdfBlob<R>({
     columnPadding = 4,
 }: PdfReport<R>): Blob {
     const idColumn = columns[0];
-    const sortKeys = [...(group ? [group.key] : []), ...sections.map((s) => s.key)];
+    const sortKeys = [...(group ? [group.key] : []), ...(tables ? [tables.key] : []), ...sections.map((s) => s.key)];
     const rows = [...unsortedRows].sort(
         (a, b) =>
             sortKeys.reduce((order, key) => order || byCode(key(a), key(b)), 0) ||
@@ -245,73 +254,86 @@ function buildCatalogoPdfBlob<R>({
         foot: RowInput[] | undefined,
         top: number,
         styles: typeof columnStyles,
-        label?: TableLabel
-    ): UserOptions => ({
-        theme: 'plain',
-        head: [
-            tableColumns.map((c) => (c.centerHeader ? { content: c.header, styles: { halign: 'center' as const } } : c.header)),
-            ...(label ? [[{ content: label.content, colSpan: tableColumns.length, styles: label.styles }]] : []),
-        ],
-        body,
-        foot,
-        showFoot: 'lastPage',
-        styles: { fontSize, cellPadding: { top: 4, right: columnPadding, bottom: 4, left: columnPadding }, lineColor: [0, 0, 0], ...(centered && { halign: 'center' as const }) },
-        columnStyles: styles,
-        bodyStyles: { cellPadding: { top: rowPadding, right: columnPadding, bottom: rowPadding, left: columnPadding } },
-        headStyles: {
-            fillColor: false,
-            textColor: [0, 0, 0],
-            fontStyle: 'bold',
-            lineWidth: { top: 1, bottom: 1, left: 0, right: 0 },
-            lineColor: [0, 0, 0],
-        },
-        footStyles: {
-            fillColor: false,
-            textColor: [0, 0, 0],
-            fontStyle: 'normal',
-            fontSize: 9,
-            cellPadding: { top: 8, right: 4, bottom: 4, left: 4 },
-            lineWidth: 0,
-        },
-        willDrawCell: ({ section, row, column, cell }) => {
-            if (section === 'foot' || (section === 'head' && row.index !== 0)) return;
-            if (section === 'body' && spans[row.index]) return;
-            const pdfColumn = tableColumns[column.index];
-            let offset = pdfColumn?.indent ?? 0;
-            if (pdfColumn?.center && section === 'body') {
-                offset += (headerWidth(pdfColumn) - doc.getTextWidth(cell.text.join(''))) / 2;
-            }
-            if (!offset) return;
-            cell.styles.cellPadding = {
-                top: cell.padding('top'),
-                right: cell.padding('right'),
-                bottom: cell.padding('bottom'),
-                left: cell.padding('left') + offset,
-            };
-        },
-        didDrawCell: ({ section, cell }) => {
-            const text = cell.text.join('');
-            if (section !== 'foot' || !text) return;
-            doc.setFontSize(20);
-            const startX = cell.x + cell.padding('right');
-            const endX = startX + doc.getTextWidth(text);
-            doc.setLineWidth(0.75);
-            doc.line(startX, cell.y + 1, endX, cell.y + 1);
-            doc.line(startX, cell.y + 3, endX, cell.y + 3);
-        },
-        startY: top,
-        margin: { left: 20, right: 20, top, bottom: BOTTOM_MARGIN },
-    });
+        label?: TableLabel,
+        area: TableArea = {}
+    ): UserOptions => {
+        const first = leftSpacer ? 1 : 0;
+        const header = (c: Column<R>, i: number) => (i === first && area.firstHeader) || c.header;
+        const widthOf = (c: Column<R>, i: number) => textWidth(header(c, i), fontSize, 'bold');
+        // A table sharing the page gets half the side spacers and room for its longer header on one line.
+        const areaStyles = { ...styles };
+        if (area.firstHeader) {
+            areaStyles[first] = { ...styles[first], minCellWidth: widthOf(tableColumns[first], first) + 2 * columnPadding };
+            if (leftSpacer) areaStyles[0] = { cellWidth: leftSpacer / 2 };
+            if (inset) areaStyles[tableColumns.length - 1] = { cellWidth: inset / 2 };
+        }
+        return {
+            theme: 'plain',
+            head: [
+                tableColumns.map((c, i) => (c.centerHeader ? { content: header(c, i), styles: { halign: 'center' as const } } : header(c, i))),
+                ...(label ? [[{ content: label.content, colSpan: tableColumns.length, styles: label.styles }]] : []),
+            ],
+            body,
+            foot,
+            showFoot: 'lastPage',
+            styles: { fontSize, cellPadding: { top: 4, right: columnPadding, bottom: 4, left: columnPadding }, lineColor: [0, 0, 0], ...(centered && { halign: 'center' as const }) },
+            columnStyles: areaStyles,
+            bodyStyles: { cellPadding: { top: rowPadding, right: columnPadding, bottom: rowPadding, left: columnPadding } },
+            headStyles: {
+                fillColor: false,
+                textColor: [0, 0, 0],
+                fontStyle: 'bold',
+                lineWidth: { top: 1, bottom: 1, left: 0, right: 0 },
+                lineColor: [0, 0, 0],
+            },
+            footStyles: {
+                fillColor: false,
+                textColor: [0, 0, 0],
+                fontStyle: 'normal',
+                fontSize: 9,
+                cellPadding: { top: 8, right: 4, bottom: 4, left: 4 },
+                lineWidth: 0,
+            },
+            willDrawCell: ({ section, row, column, cell }) => {
+                if (section === 'foot' || (section === 'head' && row.index !== 0)) return;
+                if (section === 'body' && spans[row.index]) return;
+                const pdfColumn = tableColumns[column.index];
+                let offset = pdfColumn?.indent ?? 0;
+                if (pdfColumn?.center && section === 'body') {
+                    offset += (widthOf(pdfColumn, column.index) - doc.getTextWidth(cell.text.join(''))) / 2;
+                }
+                if (!offset) return;
+                cell.styles.cellPadding = {
+                    top: cell.padding('top'),
+                    right: cell.padding('right'),
+                    bottom: cell.padding('bottom'),
+                    left: cell.padding('left') + offset,
+                };
+            },
+            didDrawCell: ({ section, cell }) => {
+                const text = cell.text.join('');
+                if (section !== 'foot' || !text) return;
+                doc.setFontSize(20);
+                const startX = cell.x + cell.padding('right');
+                const endX = startX + doc.getTextWidth(text);
+                doc.setLineWidth(0.75);
+                doc.line(startX, cell.y + 1, endX, cell.y + 1);
+                doc.line(startX, cell.y + 3, endX, cell.y + 3);
+            },
+            startY: top,
+            margin: { left: area.left ?? 20, right: area.right ?? 20, top: area.pageTop ?? top, bottom: BOTTOM_MARGIN },
+        };
+    };
 
     type DrawnTable = { finalY: number; columns: { width: number }[]; head: { height: number }[]; body: { height: number }[] };
     const lastTable = (pdf: jsPDF) => (pdf as unknown as { lastAutoTable: DrawnTable }).lastAutoTable;
     const lastTableY = () => lastTable(doc).finalY;
 
-    const drawTable = (tableRows: R[], showTotals: boolean, top: number, label?: TableLabel) => {
+    const drawTable = (tableRows: R[], showTotals: boolean, top: number, label?: TableLabel, area?: TableArea) => {
         const { body, spans, blocks } = tableBody(tableRows, label?.fromSection ?? false);
         const foot = hasTotals && showTotals ? [totalsRow] : undefined;
         if (!keepTogether) {
-            autoTable(doc, tableOptions(body, spans, foot, top, columnStyles, label));
+            autoTable(doc, tableOptions(body, spans, foot, top, columnStyles, label, area));
             return;
         }
         const scratch = new jsPDF({ orientation: 'portrait', unit: 'pt' });
@@ -374,6 +396,26 @@ function buildCatalogoPdfBlob<R>({
             finalY = totalY;
         });
         finalY ??= lastTableY();
+    } else if (tables) {
+        const pageTop = TABLE_TOP + headerShift;
+        const parts = splitBy(rows, tables.key);
+        const width = (pageWidth - 40) / parts.length;
+        const ends: number[] = [];
+        parts.forEach((tableRows, index) => {
+            const left = 20 + index * width;
+            doc.setPage(1);
+            drawTable(tableRows, index === parts.length - 1, pageTop, undefined, {
+                pageTop,
+                left,
+                right: pageWidth - left - width,
+                firstHeader: tables.title(tableRows[0]),
+            });
+            ends.push(doc.getCurrentPageInfo().pageNumber * pageHeight + lastTableY());
+        });
+        // Carries on below the longest table, on the page where it ends.
+        const end = Math.max(...ends);
+        doc.setPage(Math.floor(end / pageHeight));
+        finalY = end % pageHeight;
     } else {
         const pageSection = sections[0]?.pageBreak ? sections[0] : undefined;
         const pages = pageSection ? splitBy(rows, pageSection.key) : [rows];

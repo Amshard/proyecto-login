@@ -11,6 +11,7 @@ export default function Asistencia() {
             claveHeader="Faltas"
             tableTitle="Asistencia 30%"
             footerTitle="RptAsistencia"
+            reportTitle="Catálogo de Asistencia"
         />
     );
 }

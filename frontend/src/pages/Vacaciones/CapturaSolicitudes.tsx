@@ -33,7 +33,6 @@ export default function CapturaSolicitudes() {
 
     return (
         <CatalogoLayout
-            onActualizar={() => {}}
             tabLabel="Captura Solicitudes de Vacaciones"
             statusLabel="Solicitudes de Vacaciones"
             count={0}

@@ -6,11 +6,12 @@ export default function Puntualidad() {
         <ParametroPage
             api={puntualidadApi}
             tabLabel="Puntualidad"
-            statusLabel="Puntualidad 20%"
+            statusLabel="Puntualidad"
             claveLabel="Retardos"
             claveHeader="Retardos"
             tableTitle="Puntualidad 20%"
             footerTitle="RptPuntualidad"
+            reportTitle="Catálogo de Puntualidad"
         />
     );
 }

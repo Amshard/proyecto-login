@@ -8,9 +8,10 @@ export default function AntiguedadSTC() {
             tabLabel="Antigüedad STC"
             statusLabel="Antigüedad en el STC"
             claveLabel="Años"
-            claveHeader="Años Cumplidos en el STC"
+            claveHeader="Años Cumplidos"
             tableTitle="Antigüedad 15%"
             footerTitle="RptAntiguedadSTC"
+            reportTitle="Catálogo de Antigüedad en el STC"
         />
     );
 }
