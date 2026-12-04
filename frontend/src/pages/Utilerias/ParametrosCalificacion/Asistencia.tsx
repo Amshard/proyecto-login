@@ -10,7 +10,7 @@ export default function Asistencia() {
             claveLabel="Faltas"
             claveHeader="Faltas"
             tableTitle="Asistencia 30%"
-            footerTitle="RptAsistencia"
+            footerTitle="RptCatAsistencia"
             reportTitle="Catálogo de Asistencia"
         />
     );

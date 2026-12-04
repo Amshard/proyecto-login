@@ -3,12 +3,12 @@ import CatalogoLayout from '../../../components/CatalogoLayout';
 import { isoDate } from '../../../utils/fechas';
 import { SideButtons } from '../ProcesoControls';
 import ProgressBar from '../ProgressBar';
-import { useLugaresOcupados } from '../useLugaresOcupados';
+import { useSinLugaresOcupados } from '../useLugaresOcupados';
 import '../Procesos.css';
 
 export default function Califica() {
     const [fecha, setFecha] = useState(isoDate);
-    const [ocupados] = useLugaresOcupados();
+    const [ocupados] = useSinLugaresOcupados();
 
     return (
         <CatalogoLayout

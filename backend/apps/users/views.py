@@ -1,4 +1,3 @@
-import re
 from datetime import datetime
 
 from django.contrib.auth import get_user_model
@@ -115,8 +114,8 @@ class UsuarioItemView(APIView):
         return Response(UsuarioSerializer(user).data)
 
     def delete(self, request, id_usuario):
-        # As the old system: DELETE FROM usuarios WHERE id_usuario = Val(TxtUsuario.Text).
-        id_usuario = _val(id_usuario)
+        # DELETE FROM usuarios WHERE id_usuario = <usuario>, with the id exactly as stored: the old system's Val()
+        # would turn 00123 into 123 and ADMIN into 0, deleting nothing.
         if id_usuario == request.user.id_usuario:
             return Response({'detail': 'No puede eliminar su propio usuario.'}, status=status.HTTP_400_BAD_REQUEST)
         # Plain SQL: the ORM's delete also clears django_admin_log, a table this database doesn't have.
@@ -126,8 +125,3 @@ class UsuarioItemView(APIView):
                 return Response(status=status.HTTP_404_NOT_FOUND)
         return Response(status=status.HTTP_204_NO_CONTENT)
 
-
-def _val(texto):
-    """VB's Val() as text: the leading digits without leading zeros, '0' when there are none."""
-    digitos = re.match(r'\s*(\d*)', texto).group(1)
-    return str(int(digitos)) if digitos else '0'

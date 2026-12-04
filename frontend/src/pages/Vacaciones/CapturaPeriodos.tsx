@@ -1,17 +1,11 @@
 import { useMemo } from 'react';
-import {
-    createPeriodoVacacional,
-    deletePeriodoVacacional,
-    getPeriodosVacacionales,
-    updatePeriodoVacacional,
-    type PeriodoVacacional,
-} from '../../api/catalogos';
+import type { PeriodoVacacional } from '../../api/catalogos';
 import CatalogoLayout from '../../components/CatalogoLayout';
 import DataTable, { type Column } from '../../components/DataTable';
 import { ManualFields } from '../../components/ManualField';
 import { ddmmyyyy, textoPeriodo } from '../../utils/fechas';
 import { openPdf } from '../../utils/openPdf';
-import { catalogoActions, dateField, layoutProps, tablaProps, textField, useCatalogoForm, useCatalogoRows } from '../Catalogos/useCatalogo';
+import { catalogoActions, dateField, layoutProps, sinTabla, soloEnPagina, tablaProps, textField, useCatalogoForm, useCatalogoRows } from '../Catalogos/useCatalogo';
 import { campo, numero } from '../Procesos/procesoFields';
 import '../Reportes/Reportes.css';
 import { reporteTab } from './reporteTab';
@@ -55,13 +49,11 @@ const checks = {
 };
 
 export default function CapturaPeriodos() {
-    const [rows, setRows] = useCatalogoRows(getPeriodosVacacionales);
+    const [rows, setRows] = useCatalogoRows<PeriodoVacacional>(sinTabla);
     const catalogoForm = useCatalogoForm(EMPTY_FORM, { fields: FIELDS, checks });
     const { form, keyChange, updateField } = catalogoForm;
     const actions = catalogoActions(setRows, catalogoForm, formToRow, {
-        create: createPeriodoVacacional,
-        update: updatePeriodoVacacional,
-        remove: deletePeriodoVacacional,
+        ...soloEnPagina,
         describe: (r) => `periodo ${r.id_periodovac} de ${r.anio}`,
     });
 

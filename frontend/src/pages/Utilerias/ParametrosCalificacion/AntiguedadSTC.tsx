@@ -5,7 +5,7 @@ export default function AntiguedadSTC() {
     return (
         <ParametroPage
             api={antiguedadStcApi}
-            tabLabel="Antigüedad STC"
+            tabLabel="Antigüedad en el STC"
             statusLabel="Antigüedad en el STC"
             claveLabel="Años"
             claveHeader="Años Cumplidos"

@@ -7,14 +7,14 @@ export default function RolesLineaTurno() {
             api={rolesLineaTurnoApi}
             tabLabel="Roles en la Línea y en el Turno"
             statusLabel="Roles en la Línea y en el Turno"
-            pdfSubtitle="ANTIGUEDAD EN LÍNEA Y TURNO"
+            pdfSubtitle="ANTIGUEDAD EN LÍNEA Y TURNO 20%"
             claveLabel="Roles"
             claveHeader="Roles"
             claveHeaders={['Roles en la Linea', 'Roles en el Turno']}
             claveDigitos="01234"
-            tableTitle={['Antigüedad en la Línea', 'Antigüedad en el Turno 10%']}
+            tableTitle={['Antigüedad en la Línea 10%', 'Antigüedad en el Turno 10%']}
             pdfTableTitles={['Roles en la Línea 10%', 'Roles en el Turno 10%']}
-            footerTitle="RptRolesLineaTurno"
+            footerTitle="RptRolesEnLinTur"
             reportTitle="Catálogo de Roles en la Linea y en el Turno"
         />
     );

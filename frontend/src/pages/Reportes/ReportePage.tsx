@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import CatalogoLayout from '../../components/CatalogoLayout';
 import { RadioOptions, SideButtons } from '../Procesos/ProcesoControls';
-import { useLugaresOcupados } from '../Procesos/useLugaresOcupados';
+import { useSinLugaresOcupados } from '../Procesos/useLugaresOcupados';
 import '../Procesos/Procesos.css';
 import './Reportes.css';
 
@@ -42,7 +42,7 @@ export default function ReportePage({
     onOpcion,
 }: ReportePageProps) {
     const [opcionPropia, setOpcionPropia] = useState('');
-    const [ocupados] = useLugaresOcupados(count === undefined);
+    const [ocupados] = useSinLugaresOcupados();
     const opcion = opcionDada ?? opcionPropia;
     const setOpcion = onOpcion ?? setOpcionPropia;
 

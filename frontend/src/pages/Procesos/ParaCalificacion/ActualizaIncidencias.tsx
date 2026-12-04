@@ -1,11 +1,11 @@
 import { useState } from 'react';
 import CatalogoLayout from '../../../components/CatalogoLayout';
-import { useLugaresOcupados } from '../useLugaresOcupados';
+import { useSinLugaresOcupados } from '../useLugaresOcupados';
 import PorcentajesCalificacion from './PorcentajesCalificacion';
 
 export default function ActualizaIncidencias() {
     const [vacio, setVacio] = useState(0);
-    const [ocupados] = useLugaresOcupados();
+    const [ocupados] = useSinLugaresOcupados();
 
     const guardar = () => {};
 

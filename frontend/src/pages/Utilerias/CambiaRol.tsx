@@ -1,16 +1,7 @@
 import { useMemo } from 'react';
-import {
-    cambiaRolVigente,
-    createRolDelAnio,
-    deleteRolDelAnio,
-    getRolesDelAnio,
-    updateRolDelAnio,
-    apiErrorMessage,
-    type RolDelAnio,
-} from '../../api/catalogos';
+import { getRolesDelAnio, type RolDelAnio } from '../../api/catalogos';
 import CatalogoLayout from '../../components/CatalogoLayout';
 import DataTable, { type Column } from '../../components/DataTable';
-import { useAuth } from '../../context/useAuth';
 import { ddmmyyyy } from '../../utils/fechas';
 import { CamposOutline } from '../Catalogos/CatalogoCampos';
 import {
@@ -18,6 +9,7 @@ import {
     codeField,
     dateField,
     layoutProps,
+    soloEnPagina,
     tablaProps,
     textField,
     useCatalogoForm,
@@ -42,7 +34,7 @@ const nombreRol = (rol: string) => ROLES.find((r) => r.value === rol)?.label ?? 
 const NOMBRES = ROLES.map((r) => ({ value: r.label, label: '' }));
 
 const FIELDS = [
-    { ...codeField('anio', 'Año', 4, { width: 50, numeric: true }), isKey: true },
+    { ...codeField('anio', 'Año', 5, { width: 50, numeric: true }), isKey: true },
     { ...codeField('id_rol_anual', 'Rol', 1, { width: 15, allowedChars: '1234' }), isKey: true, options: ROLES },
     { ...textField('nombre_rol', 'Nombre', 150, { maxLength: 12 }), options: NOMBRES, optionsButton: true },
     textField('meses_q_califica', 'Meses que Califica', 150, { maxLength: 12 }),
@@ -75,7 +67,6 @@ const formToRow = (form: RolForm, previous?: RolDelAnio): RolDelAnio => ({
 const describe = (r: RolDelAnio) => `${r.nombre_rol} ${r.anio}`;
 
 export default function CambiaRol() {
-    const { refreshUser } = useAuth();
     const [rows, setRows] = useCatalogoRows(getRolesDelAnio);
     const catalogoForm = useCatalogoForm(EMPTY_FORM, {
         fields: FIELDS,
@@ -86,9 +77,7 @@ export default function CambiaRol() {
     });
     const { form, selected, keyChange, updateField } = catalogoForm;
     const actions = catalogoActions(setRows, catalogoForm, formToRow, {
-        create: createRolDelAnio,
-        update: updateRolDelAnio,
-        remove: deleteRolDelAnio,
+        ...soloEnPagina,
         describe,
     });
 
@@ -106,19 +95,6 @@ export default function CambiaRol() {
         if (field === 'id_rol_anual') updateField('nombre_rol', nombreRol(value));
     };
 
-    const asignaRol = async () => {
-        const rol = selected as RolDelAnio | null;
-        if (!rol) return;
-        if (!window.confirm(`¿Desea que el ${describe(rol)} sea el rol vigente?`)) return;
-        try {
-            await cambiaRolVigente(rol);
-            await refreshUser();
-            window.alert(`El ${describe(rol)} es ahora el rol vigente.`);
-        } catch (error) {
-            window.alert(apiErrorMessage(error, 'No se pudo cambiar el rol vigente.'));
-        }
-    };
-
     const sortedRows = useMemo(
         () => [...rows].sort((a, b) => a.anio - b.anio || a.id_rol_anual - b.id_rol_anual),
         [rows]
@@ -129,7 +105,8 @@ export default function CambiaRol() {
             tabLabel="Catálogo de Roles en el Año"
             statusLabel="Roles en el Año"
             {...layoutProps(rows, catalogoForm, actions)}
-            actions={selected && <SideButtons buttons={[{ label: 'Asigna Rol', onClick: asignaRol }]} />}
+            // Asigna Rol does nothing for now: the page is unlinked from the SQL tables.
+            actions={selected && <SideButtons buttons={[{ label: 'Asigna Rol', onClick: () => {} }]} />}
             fields={<CamposOutline completo fields={FIELDS} form={form} onChange={onFieldChange} />}
             reportTitle="Roles en el Año"
             pdf={{

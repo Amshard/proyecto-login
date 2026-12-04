@@ -3,12 +3,12 @@ import CatalogoLayout from '../../../components/CatalogoLayout';
 import { SideButtons } from '../ProcesoControls';
 import ProcesoOption from '../ProcesoOption';
 import ProgressBar from '../ProgressBar';
-import { useLugaresOcupados } from '../useLugaresOcupados';
+import { useSinLugaresOcupados } from '../useLugaresOcupados';
 import '../Procesos.css';
 
 export default function PreparaExpedientes() {
     const [checked, setChecked] = useState(false);
-    const [ocupados] = useLugaresOcupados();
+    const [ocupados] = useSinLugaresOcupados();
 
     return (
         <CatalogoLayout

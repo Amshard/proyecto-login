@@ -13,3 +13,6 @@ export function useLugaresOcupados(activo = true) {
 
     return [ocupados, recarga] as const;
 }
+
+/** The Registros box's count for a page unlinked from the SQL table: always 0. */
+export const useSinLugaresOcupados = () => [0] as const;

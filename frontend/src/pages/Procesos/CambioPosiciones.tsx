@@ -1,9 +1,9 @@
 import { useMemo, useState } from 'react';
-import { getLineas, getRolTaquilla, type RolTaquilla } from '../../api/catalogos';
+import type { Linea, RolTaquilla } from '../../api/catalogos';
 import CatalogoLayout from '../../components/CatalogoLayout';
 import DataTable, { type Column } from '../../components/DataTable';
 import { ManualField, type ManualFieldConfig } from '../../components/ManualField';
-import { CODE_CHARS, codeField, isCodePrefix, lineaName, padCode, textField, useCatalogoRows } from '../Catalogos/useCatalogo';
+import { CODE_CHARS, codeField, isCodePrefix, lineaName, padCode, sinTabla, textField, useCatalogoRows } from '../Catalogos/useCatalogo';
 import { RadioOption, RadioOptions, SideButtons } from './ProcesoControls';
 import { NO_ROWS, fixedField, headersOnly, useForm } from './procesoFields';
 import './Procesos.css';
@@ -75,8 +75,8 @@ export default function CambioPosiciones() {
     const [tramosOpcion, setTramosOpcion] = useState('');
     const [tramosLinea, setTramosLinea] = useState('');
     const [sinLugarOpcion, setSinLugarOpcion] = useState('');
-    const [lineas] = useCatalogoRows(getLineas);
-    const [rolTaquilla] = useCatalogoRows(getRolTaquilla);
+    const [lineas] = useCatalogoRows<Linea>(sinTabla);
+    const [rolTaquilla] = useCatalogoRows<RolTaquilla>(sinTabla);
     const sinExpediente = useMemo(() => rolTaquilla.filter((r) => Number(r.id_expediente) === 0), [rolTaquilla]);
     const tramosRows = tramosOpcion || tramosLinea ? sinExpediente : NO_ROWS;
 

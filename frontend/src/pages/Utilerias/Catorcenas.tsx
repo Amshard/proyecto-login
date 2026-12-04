@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { createCatorcena, deleteCatorcena, getCatorcenas, updateCatorcena, type Catorcena } from '../../api/catalogos';
+import type { Catorcena } from '../../api/catalogos';
 import CatalogoLayout from '../../components/CatalogoLayout';
 import DataTable, { type Column } from '../../components/DataTable';
 import { aFecha, ddmmyyyy, masDias, MESES, textoPeriodo } from '../../utils/fechas';
@@ -9,6 +9,8 @@ import {
     codeField,
     dateField,
     layoutProps,
+    sinTabla,
+    soloEnPagina,
     tablaProps,
     textField,
     useCatalogoForm,
@@ -107,13 +109,11 @@ const checks = {
 };
 
 export default function Catorcenas() {
-    const [rows, setRows] = useCatalogoRows(getCatorcenas);
+    const [rows, setRows] = useCatalogoRows<Catorcena>(sinTabla);
     const catalogoForm = useCatalogoForm(EMPTY_FORM, { fields: FIELDS, checks });
     const { form, keyChange, updateField } = catalogoForm;
     const actions = catalogoActions(setRows, catalogoForm, formToRow, {
-        create: createCatorcena,
-        update: updateCatorcena,
-        remove: deleteCatorcena,
+        ...soloEnPagina,
         describe,
     });
 

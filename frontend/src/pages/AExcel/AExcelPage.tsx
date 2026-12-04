@@ -2,7 +2,7 @@ import { useState } from 'react';
 import CatalogoLayout from '../../components/CatalogoLayout';
 import { RadioOption, SideButtons } from '../Procesos/ProcesoControls';
 import ProgressBar from '../Procesos/ProgressBar';
-import { useLugaresOcupados } from '../Procesos/useLugaresOcupados';
+import { useSinLugaresOcupados } from '../Procesos/useLugaresOcupados';
 import '../Procesos/Procesos.css';
 import './AExcel.css';
 
@@ -33,7 +33,7 @@ export default function AExcelPage({ opcion, anio = true, opciones, lugares = fa
     const [elegida, setElegida] = useState<number | null>(null);
     const [valores, setValores] = useState<Record<string, string>>({});
     const [mensaje] = useState('');
-    const [ocupados] = useLugaresOcupados(lugares);
+    const [ocupados] = useSinLugaresOcupados();
 
     const campo = (c: CampoExcel, i: number, j: number) => {
         const key = `${i}-${j}`;

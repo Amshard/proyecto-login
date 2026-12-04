@@ -20,7 +20,7 @@ export default function FaltanteEfectivo() {
             rango={RANGO}
             puntosEnteros
             tableTitle="Faltante de Efectivo 6%"
-            footerTitle="RptFaltanteEfectivo"
+            footerTitle="RptFaltaEfectivo"
             reportTitle="Catálogo de Faltante de Efectivo en $"
         />
     );

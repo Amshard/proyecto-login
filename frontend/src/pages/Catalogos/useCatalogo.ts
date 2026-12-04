@@ -2,6 +2,10 @@ import { useCallback, useEffect, useState, type CSSProperties, type Dispatch, ty
 import { apiErrorMessage, isNotFound, type Linea } from '../../api/catalogos';
 import type { ManualFieldConfig } from '../../components/ManualField';
 
+/** For a page unlinked from its SQL table: it starts empty, and Guardar, Modificar and Eliminar only change the page. */
+export const sinTabla = async <R>(): Promise<R[]> => [];
+export const soloEnPagina = { create: async () => {}, update: async () => {}, remove: async () => {} };
+
 export function useCatalogoRows<R>(load: () => Promise<R[]>) {
     const [rows, setRows] = useState<R[]>([]);
 

@@ -70,8 +70,6 @@ const formToUsuario = (form: UsuarioForm, previous?: Usuario): Usuario => {
         tipo_usuario: form.tipo_usuario,
         descri_usuario: form.descri_usuario || null,
         password: form.password || undefined,
-        // As the server saves it: alta is today when new or changed to ACTIVO, baja is today when new as BAJA or
-        // changed to BAJA, and modif is NULL when new and today when modified. Otherwise alta and baja stay as they were.
         fecha_alta: !previous || (cambiaEstatus && form.estatus === 'A') ? hoy : previous.fecha_alta,
         fecha_baja: cambiaEstatus && form.estatus === 'B' ? hoy : (previous?.fecha_baja ?? null),
         fecha_modif: previous ? hoy : null,
@@ -81,8 +79,6 @@ const formToUsuario = (form: UsuarioForm, previous?: Usuario): Usuario => {
 export default function Usuarios() {
     const [rows, setRows] = useCatalogoRows(getUsuarios);
     const catalogoForm = useCatalogoForm(EMPTY_FORM, {
-        // Every field must be filled to Guardar or Modificar, checked in the order they appear. Password is
-        // only required to Guardar: left empty on Modificar, the user keeps the password they have.
         required: ['id_usuario', 'nombre', 'estatus', 'tipo_usuario', 'descri_usuario'],
         noUpper: ['password'],
         noFill: ['password'],
