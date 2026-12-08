@@ -87,7 +87,14 @@ FaltanteEfectivoListView = _list_view(models.FaltanteEfectivo, 'clave', base=Par
 FrecuenciaFeListView = _list_view(models.FrecuenciaFe, 'clave', base=ParametroListView)
 SancionesListView = _list_view(models.Sanciones, 'clave', base=ParametroListView)
 RolDelAnioListView = _list_view(models.RolDelAnio, 'anio', 'id_rol_anual')
-CatorcenaListView = _list_view(models.Catorcena, 'anio', 'id_catorcena')
+
+
+class CatorcenaListView(_list_view(models.Catorcena, 'anio', 'id_catorcena')):
+    """As the old system, the INSERT stamps only usuario_alta and fecha_alta (today, without the time)."""
+
+    auditoria = {'usuario_alta': '%s', 'fecha_alta': 'CAST(GETDATE() AS date)'}
+
+
 PeriodoVacacionalListView = _list_view(models.PeriodoVacacional, 'anio', 'id_periodovac')
 # Read only.
 PersonalRespaldoListView = _list_view(models.PersonalRespaldo, 'id_expediente', base=generics.ListAPIView)
@@ -300,6 +307,8 @@ class CatalogoItemView(APIView):
 
     model = None
     links: tuple[tuple[str, tuple[str, ...], str], ...] = ()
+    # Fields a PUT leaves as they are, even if they're sent.
+    fijos: tuple[str, ...] = ()
     # The audit columns a PUT stamps and the SQL for each; %s is the logged-in user.
     auditoria = {'usuario_modif': '%s', 'fecha_modif': 'GETDATE()'}
 
@@ -318,7 +327,11 @@ class CatalogoItemView(APIView):
         serializer = self.serializer_class(instance, data=request.data, partial=True)
         serializer.is_valid(raise_exception=True)
 
-        changes = {name: value for name, value in serializer.validated_data.items() if name not in self.keys}
+        changes = {
+            name: value
+            for name, value in serializer.validated_data.items()
+            if name not in self.keys and name not in self.fijos
+        }
         assignments = [f'{column} = %s' for column in _columns(self.model, changes)]
         values = list(changes.values())
         if self.model not in UNAUDITED:
@@ -384,7 +397,15 @@ FaltanteEfectivoItemView = _item_view(models.FaltanteEfectivo, base=ParametroIte
 FrecuenciaFeItemView = _item_view(models.FrecuenciaFe, base=ParametroItemView)
 SancionesItemView = _item_view(models.Sanciones, base=ParametroItemView)
 RolDelAnioItemView = _item_view(models.RolDelAnio)
-CatorcenaItemView = _item_view(models.Catorcena)
+
+
+class CatorcenaItemView(_item_view(models.Catorcena, base=ParametroItemView)):
+    """As the old system, the UPDATE sets dia1 to dia14 but not the idia letters (a catorcena always starts
+    on Monday, so they never change), and fecha_modif is today without the time."""
+
+    fijos = tuple(f'idia{i}' for i in range(1, 15))
+
+
 PeriodoVacacionalItemView = _item_view(models.PeriodoVacacional)
 
 

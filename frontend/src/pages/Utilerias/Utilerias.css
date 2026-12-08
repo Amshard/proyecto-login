@@ -71,6 +71,13 @@
   margin-inline: auto;
 }
 
+/* Año and Catorcena are 90px, Periodo 520px and the 14 days 50px each (700px in all); Descripción,
+   Mes, Del and Al share what's left. The table is the frame's width plus the days, but never under
+   2000px so those four keep room, and what doesn't fit scrolls sideways. */
+.stc-table-catorcenas {
+  width: max(calc(100% + 700px), 2000px);
+}
+
 .stc-table-catorcenas th:nth-child(n) {
   width: auto;
 }
@@ -79,8 +86,48 @@
   width: 90px;
 }
 
-.stc-table-catorcenas th:last-child {
-  width: 40%;
+/* Periodo */
+.stc-table-catorcenas th:nth-child(7) {
+  width: 520px;
+}
+
+/* The 14 days */
+.stc-table-catorcenas th:nth-child(n + 8) {
+  box-sizing: border-box;
+  width: 50px;
+  text-align: center;
+}
+
+.stc-table-catorcenas th:nth-child(n + 8),
+.stc-table-catorcenas td:nth-child(n + 8) {
+  padding-inline: 4px;
+}
+
+/* A fieldset, and the page's main area (a flex item), grow to fit their content by default;
+   this keeps them at the window's width so the table scrolls inside its frame. */
+.stc-table-frame:has(.stc-table-catorcenas),
+.stc-content:has(.stc-table-catorcenas) {
+  min-width: 0;
+}
+
+/* Descripción in orange, like the Año and Catorcena header columns. */
+.stc-table-catorcenas tr:not(.stc-table-row-active, .stc-table-row-selected) td:nth-child(3) {
+  background: var(--stc-naranja);
+  border-color: black;
+}
+
+.stc-catorcena-fields {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 12px;
+}
+
+.stc-catorcena-anio {
+  display: flex;
+  justify-content: center;
+  align-items: flex-end;
+  gap: 64px;
 }
 
 .stc-catorcena-outline {
@@ -95,10 +142,6 @@
   align-items: flex-end;
   justify-content: center;
   gap: 12px 52px;
-}
-
-.stc-catorcena-campos > :first-child {
-  margin-right: 55px;
 }
 
 .stc-catorcena-semanas {

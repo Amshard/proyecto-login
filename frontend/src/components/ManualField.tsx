@@ -13,10 +13,14 @@ export interface ManualFieldConfig<T extends string = string> {
     max?: number;
     minDate?: string;
     maxDate?: string;
+    /** For an empty date box: the date (YYYY-MM-DD) whose month the calendar opens on, instead of today's. */
+    calendarDate?: string;
     wrapStyle?: CSSProperties;
     inputStyle?: CSSProperties;
     breakAfter?: boolean;
     readOnly?: boolean;
+    /** Can't be typed in, only filled by picking from its options list. */
+    selectOnly?: boolean;
     isKey?: boolean;
     options?: { value: string; label: string }[];
     optionsButton?: boolean;
@@ -25,6 +29,11 @@ export interface ManualFieldConfig<T extends string = string> {
     labelLeft?: boolean;
     autoComplete?: string;
 }
+
+// Sets what the box shows without React's value tracking noticing, so the form keeps its own value
+// and picking any day, even the one shown, still reaches onChange.
+const showInBox = (input: HTMLInputElement, value: string) =>
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(input, value);
 
 interface ManualFieldProps<T extends string> {
     config: ManualFieldConfig<T>;
@@ -49,13 +58,13 @@ export function ManualField<T extends string>({ config, value, onChange, readOnl
         <input
             ref={ref}
             id={config.id}
-            className="stc-field-input"
+            className={`stc-field-input${config.selectOnly && !locked ? ' stc-field-select-only' : ''}`}
             type={config.type ?? 'text'}
             inputMode={config.inputMode}
             maxLength={config.maxLength}
             min={config.minDate}
             max={config.maxDate}
-            readOnly={locked}
+            readOnly={locked || config.selectOnly}
             value={oculto ? undefined : value}
             onChange={(e) => {
                 let next = e.target.value;
@@ -70,7 +79,19 @@ export function ManualField<T extends string>({ config, value, onChange, readOnl
                 onChange(next);
             }}
             onFocus={() => setOpen(true)}
-            onClick={() => setOpen(true)}
+            onClick={(e) => {
+                setOpen(true);
+                // The browser's calendar opens on the box's month, so an empty box briefly shows calendarDate.
+                if (config.type !== 'date' || value || !config.calendarDate || locked) return;
+                const box = e.currentTarget;
+                showInBox(box, config.calendarDate);
+                e.preventDefault();
+                try {
+                    box.showPicker();
+                } catch {
+                    showInBox(box, '');
+                }
+            }}
             onKeyDown={(e) => {
                 if (e.key === 'Escape') setOpen(false);
                 if (e.key === 'ArrowDown') setOpen(true);
@@ -79,7 +100,8 @@ export function ManualField<T extends string>({ config, value, onChange, readOnl
                     config.onEnter(value);
                 }
             }}
-            onBlur={() => {
+            onBlur={(e) => {
+                if (config.type === 'date' && !value) showInBox(e.currentTarget, '');
                 setOpen(false);
                 if (config.max !== undefined && value && Number(value) < 1) onChange('');
                 else if (config.padTo && value) onChange(value.padStart(config.padTo, '0'));

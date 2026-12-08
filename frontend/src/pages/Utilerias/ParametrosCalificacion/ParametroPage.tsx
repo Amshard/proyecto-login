@@ -20,7 +20,6 @@ const DECIMAL = '0123456789.';
 
 const esNumero = (label: string) => (v: string) => (/^\d+(\.\d+)?$/.test(v) ? undefined : `El campo ${label} debe ser un número.`);
 
-/** Fills with zeros up to that many decimals, without ever rounding: a value with more decimals is shown whole. */
 const conDecimales = (value: number, decimales: number) => {
     const texto = value.toFixed(decimales);
     return Number(texto) === value ? texto : String(value);
@@ -34,15 +33,12 @@ const formToRow = (form: ParametroForm) =>
 interface Monto {
     key: string;
     label: string;
-    /** Its header in the PDF, when it isn't the label. */
     pdfLabel?: string;
 }
 
-/** Two amounts that make a range: inicial can't be greater than final, nor equal to it on Modificar. */
 export interface Rango {
     inicial: Monto;
     final: Monto;
-    /** A narrow empty column with this header between the two in the PDF, as in "Inicial a Final". */
     pdfSeparador?: string;
 }
 
@@ -50,22 +46,16 @@ interface ParametroPageProps {
     api: ParametroApi;
     tabLabel: string;
     statusLabel: string;
-    /** The PDF's subtitle, when it isn't the statusLabel in capitals. */
     pdfSubtitle?: string;
     claveLabel: string;
     claveHeader: string;
-    /** With several tables, each one's header for the clave column, in place of claveHeader. */
     claveHeaders?: string[];
-    /** Limits the clave to one of these digits; otherwise it takes any two. */
     claveDigitos?: string;
     tableTitle: string | string[];
-    /** The tables' titles in the PDF, when they aren't the page's. */
     pdfTableTitles?: string[];
     footerTitle: string;
-    /** The Reporte tab frame's title. */
     reportTitle: string;
     rango?: Rango;
-    /** An empty column with this header at the end of the PDF's table. */
     pdfColumnaVacia?: string;
     puntosEnteros?: boolean;
     nota?: string;
@@ -106,7 +96,6 @@ export default function ParametroPage({
             (Number(v) < Number(form[inicial.key]) ? `El campo ${final.label} no puede ser menor que ${inicial.label}.` : undefined);
     }
 
-    /** The table's columns; the PDF's use the montos' PDF headers and add its empty columns. */
     const columnas = (clave: string, pdf = false): Column<Parametro>[] => {
         const monto = (m: Monto) => centrada((pdf && m.pdfLabel) || m.label, (r) => conDecimales(r[m.key], 2));
         const vacia = (header?: string) => (pdf && header ? [centrada(header)] : []);
@@ -137,8 +126,6 @@ export default function ParametroPage({
 
     const onFieldChange = keyChange(['clave'], (f) => (f.clave === '' ? undefined : rows.find((r) => r.clave === Number(f.clave))));
 
-    // With several tables, the PDF repeats the rows in a table per title, side by side as the page shows them.
-    // The PDF sorts the rows by clave itself.
     const titles = [tableTitle].flat();
     const pdfTitles = pdfTableTitles ?? titles;
     const pdfRows =

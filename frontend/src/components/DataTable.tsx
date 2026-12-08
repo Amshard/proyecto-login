@@ -31,6 +31,9 @@ interface DataTableProps<R> {
     onRowSelect?: (row: R) => void;
     activeRow?: R | null;
     rowHeader?: boolean | number;
+    /** How many columns on the left stay in place when the table scrolls sideways. Defaults to the
+     *  orange rowHeader columns; a page that colors more columns orange can pin those too. */
+    frozenCols?: number;
     header?: ReactNode;
 }
 
@@ -40,15 +43,23 @@ interface DataTableRowProps<R> {
     columns: Column<R>[];
     highlighted: boolean;
     headerCols: number;
+    frozenCols: number;
 }
 
 const HEADER_CELL = 'stc-table-header-cell';
+const FROZEN_CELL = 'stc-table-frozen';
 
-const DataTableRow = memo(function DataTableRow<R>({ row, rowIndex, columns, highlighted, headerCols }: DataTableRowProps<R>) {
+/** A frozen cell sticks at the left offset DataTable measures for its column (--stc-frozen-N on the table). */
+const cellProps = (col: number, headerCols: number, frozenCols: number) => ({
+    className: [col < headerCols && HEADER_CELL, col < frozenCols && FROZEN_CELL].filter(Boolean).join(' ') || undefined,
+    style: col < frozenCols ? { left: `var(--stc-frozen-${col})` } : undefined,
+});
+
+const DataTableRow = memo(function DataTableRow<R>({ row, rowIndex, columns, highlighted, headerCols, frozenCols }: DataTableRowProps<R>) {
     return (
         <tr data-row={rowIndex} className={highlighted ? 'stc-table-row-active' : undefined}>
             {columns.map((col, colIndex) => (
-                <td key={colIndex} data-col={colIndex} tabIndex={-1} className={colIndex < headerCols ? HEADER_CELL : undefined}>
+                <td key={colIndex} data-col={colIndex} tabIndex={-1} {...cellProps(colIndex, headerCols, frozenCols)}>
                     {col.cell(row)}
                 </td>
             ))}
@@ -71,8 +82,21 @@ const cellPosition = (target: EventTarget): CellPos | null => {
     return { row: Number(tr.dataset.row), col: Number(cell.dataset.col) };
 };
 
-export default function DataTable<R>({ title, columns, rows, className, onRowSelect, activeRow, rowHeader, header }: DataTableProps<R>) {
+export default function DataTable<R>({
+    title,
+    columns,
+    rows,
+    className,
+    onRowSelect,
+    activeRow,
+    rowHeader,
+    frozenCols: frozenProp,
+    header,
+}: DataTableProps<R>) {
     const headerCols = rowHeader === true ? 1 : rowHeader || 0;
+    const frozenCols = frozenProp ?? headerCols;
+    const tableRef = useRef<HTMLTableElement>(null);
+    const frozenWidth = useRef(0);
     const hasAbove = columns.some((col) => col.above != null);
     const firstCol = headerCols;
     const selectedRef = useRef<CellPos>({ row: 0, col: firstCol });
@@ -119,6 +143,29 @@ export default function DataTable<R>({ title, columns, rows, className, onRowSel
 
     useLayoutEffect(() => select(selectedRef.current));
 
+    // Measures the frozen columns so each one sticks right after the ones before it, and again whenever the table resizes.
+    // Their total width is also the scroll padding, so sideways scrolling snaps each column right after them.
+    useLayoutEffect(() => {
+        const table = tableRef.current;
+        const container = scrollRef.current;
+        if (!table || !container || frozenCols === 0) return;
+        const place = () => {
+            const heads = table.tHead?.rows[table.tHead.rows.length - 1]?.cells;
+            if (!heads) return;
+            let left = 0;
+            for (let i = 0; i < frozenCols; i++) {
+                table.style.setProperty(`--stc-frozen-${i}`, `${left}px`);
+                left += heads[i]?.getBoundingClientRect().width ?? 0;
+            }
+            frozenWidth.current = left;
+            container.style.scrollPaddingLeft = `${left}px`;
+        };
+        place();
+        const observer = new ResizeObserver(place);
+        observer.observe(table);
+        return () => observer.disconnect();
+    }, [frozenCols, columns]);
+
     const scrollToCell = (cell: HTMLTableCellElement) => {
         const container = scrollRef.current;
         if (!container) return;
@@ -129,8 +176,10 @@ export default function DataTable<R>({ title, columns, rows, className, onRowSel
         const bottom = box.top + container.clientHeight;
         if (rect.top < top) container.scrollTop -= top - rect.top;
         else if (rect.bottom > bottom) container.scrollTop += rect.bottom - bottom;
+        if (cell.classList.contains(FROZEN_CELL)) return;
+        const left = box.left + frozenWidth.current;
         const right = box.left + container.clientWidth;
-        if (rect.left < box.left) container.scrollLeft -= box.left - rect.left;
+        if (rect.left < left) container.scrollLeft -= left - rect.left;
         else if (rect.right > right) container.scrollLeft += rect.right - right;
     };
 
@@ -203,18 +252,22 @@ export default function DataTable<R>({ title, columns, rows, className, onRowSel
             {title && <legend className="stc-table-frame-title">{title}</legend>}
             {header}
             <div className="stc-table-scroll" ref={scrollRef}>
-                <table className={`stc-table${hasAbove ? ' stc-table-has-above' : ''}${className ? ` ${className}` : ''}`}>
+                <table ref={tableRef} className={`stc-table${hasAbove ? ' stc-table-has-above' : ''}${className ? ` ${className}` : ''}`}>
                     <thead>
                         {hasAbove && (
                             <tr className="stc-table-above-row">
                                 {columns.map((col, i) => (
-                                    <th key={i}>{col.above}</th>
+                                    <th key={i} {...cellProps(i, 0, frozenCols)}>
+                                        {col.above}
+                                    </th>
                                 ))}
                             </tr>
                         )}
                         <tr>
                             {columns.map((col, i) => (
-                                <th key={i}>{col.header}</th>
+                                <th key={i} {...cellProps(i, 0, frozenCols)}>
+                                    {col.header}
+                                </th>
                             ))}
                         </tr>
                     </thead>
@@ -232,12 +285,13 @@ export default function DataTable<R>({ title, columns, rows, className, onRowSel
                                 columns={columns}
                                 highlighted={highlightedRow === rowIndex}
                                 headerCols={headerCols}
+                                frozenCols={frozenCols}
                             />
                         ))}
                         {rows.length === 0 && (
                             <tr className="stc-table-empty-row" aria-hidden="true">
                                 {columns.map((_, colIndex) => (
-                                    <td key={colIndex} className={colIndex < headerCols ? HEADER_CELL : undefined}>
+                                    <td key={colIndex} {...cellProps(colIndex, headerCols, frozenCols)}>
                                         {' '}
                                     </td>
                                 ))}

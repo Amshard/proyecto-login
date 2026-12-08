@@ -602,6 +602,13 @@ body:has(.stc-login-page) #root {
   background: var(--stc-gris-claro);
 }
 
+/* A box filled only from its list: read-only to typing, but it still looks like a normal box. */
+.stc-manual-field .stc-field-input.stc-field-select-only {
+  color: black;
+  background: #fff;
+  cursor: pointer;
+}
+
 .stc-field-break {
   flex-basis: 100%;
   height: 0;
@@ -685,6 +692,12 @@ body:has(.stc-login-page) #root {
 .stc-table-scroll {
   height: calc(11 * 2.6em);
   overflow: auto;
+  /* Sideways scrolling jumps from column to column instead of moving smoothly. */
+  scroll-snap-type: x mandatory;
+}
+
+.stc-table thead tr:last-child th:not(.stc-table-frozen) {
+  scroll-snap-align: start;
 }
 
 .stc-table {
@@ -707,7 +720,7 @@ body:has(.stc-login-page) #root {
   border-left-width: 0;
   position: sticky;
   top: 0;
-  z-index: 1;
+  z-index: 2;
 }
 
 .stc-table tbody tr {
@@ -769,6 +782,17 @@ body:has(.stc-login-page) #root {
   border-color: black;
 }
 
+/* The orange columns stay on the left while the table scrolls sideways (DataTable sets each one's left);
+   frozen body cells pass under the header, and the frozen header cells sit above everything. */
+.stc-table .stc-table-frozen {
+  position: sticky;
+  z-index: 1;
+}
+
+.stc-table th.stc-table-frozen {
+  z-index: 3;
+}
+
 .stc-table-row-selected td:focus {
   outline: none;
 }
@@ -776,7 +800,7 @@ body:has(.stc-login-page) #root {
 .stc-table-has-above thead {
   position: sticky;
   top: 0;
-  z-index: 1;
+  z-index: 2;
 }
 
 .stc-table-has-above th {

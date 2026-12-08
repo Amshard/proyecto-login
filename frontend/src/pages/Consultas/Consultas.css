@@ -166,30 +166,22 @@
   text-align: center;
 }
 
+/* Frozen by DataTable, like every table's orange columns. */
 .stc-table-calif :is(th, td):nth-child(-n + 3) {
-  position: sticky;
-  z-index: 1;
   box-sizing: border-box;
 }
 
-.stc-table-calif th:nth-child(-n + 3) {
-  z-index: 3;
-}
-
 .stc-table-calif :is(th, td):nth-child(1) {
-  left: 0;
   width: 56px;
   min-width: 56px;
 }
 
 .stc-table-calif :is(th, td):nth-child(2) {
-  left: 56px;
   width: 72px;
   min-width: 72px;
 }
 
 .stc-table-calif :is(th, td):nth-child(3) {
-  left: 128px;
   width: 280px;
   min-width: 280px;
 }
