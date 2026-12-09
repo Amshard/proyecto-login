@@ -1,15 +1,15 @@
 import { useMemo } from 'react';
-import { getRolesDelAnio, type RolDelAnio } from '../../api/catalogos';
+import { createRolDelAnio, deleteRolDelAnio, getRolesDelAnio, updateRolDelAnio, type RolDelAnio } from '../../api/catalogos';
 import CatalogoLayout from '../../components/CatalogoLayout';
+import { useAuth } from '../../context/useAuth';
 import DataTable, { type Column } from '../../components/DataTable';
-import { ddmmyyyy } from '../../utils/fechas';
+import { ddmmyyyy, isoDate } from '../../utils/fechas';
 import { CamposOutline } from '../Catalogos/CatalogoCampos';
 import {
     catalogoActions,
     codeField,
     dateField,
     layoutProps,
-    soloEnPagina,
     tablaProps,
     textField,
     useCatalogoForm,
@@ -31,12 +31,11 @@ const ROLES = [
 
 const nombreRol = (rol: string) => ROLES.find((r) => r.value === rol)?.label ?? '';
 
-const NOMBRES = ROLES.map((r) => ({ value: r.label, label: '' }));
-
 const FIELDS = [
     { ...codeField('anio', 'Año', 5, { width: 50, numeric: true }), isKey: true },
     { ...codeField('id_rol_anual', 'Rol', 1, { width: 15, allowedChars: '1234' }), isKey: true, options: ROLES },
-    { ...textField('nombre_rol', 'Nombre', 150, { maxLength: 12 }), options: NOMBRES, optionsButton: true },
+    // Filled from Rol (1 = PRIMER ROL, 2 = SEGUNDO ROL...), so it can't be typed in.
+    { ...textField('nombre_rol', 'Nombre', 150, { maxLength: 12 }), readOnly: true },
     textField('meses_q_califica', 'Meses que Califica', 150, { maxLength: 12 }),
     dateField('fecha_ini', 'Del'),
     dateField('fecha_fin', 'Al'),
@@ -68,16 +67,19 @@ const describe = (r: RolDelAnio) => `${r.nombre_rol} ${r.anio}`;
 
 export default function CambiaRol() {
     const [rows, setRows] = useCatalogoRows(getRolesDelAnio);
+    // Every box must be filled for Guardar and Modificar (all of EMPTY_FORM's fields are required by default).
     const catalogoForm = useCatalogoForm(EMPTY_FORM, {
         fields: FIELDS,
         checks: {
-            fecha_fin: (v, f) =>
-                f.fecha_ini && v < f.fecha_ini ? 'El campo Fecha Fin no puede ser anterior a la Fecha Inicio.' : undefined,
+            fecha_ini: (v) => (v === isoDate() ? 'El campo Del no puede ser la fecha de hoy.' : undefined),
+            fecha_fin: (v, f) => (f.fecha_ini && v < f.fecha_ini ? 'El campo Al no puede ser anterior al campo Del.' : undefined),
         },
     });
     const { form, selected, keyChange, updateField } = catalogoForm;
     const actions = catalogoActions(setRows, catalogoForm, formToRow, {
-        ...soloEnPagina,
+        create: createRolDelAnio,
+        update: updateRolDelAnio,
+        remove: deleteRolDelAnio,
         describe,
     });
 
@@ -85,18 +87,46 @@ export default function CambiaRol() {
         rows.find((r) => String(r.anio) === f.anio && String(r.id_rol_anual) === f.id_rol_anual)
     );
     const onFieldChange = (field: keyof RolForm, value: string) => {
-        if (field === 'nombre_rol') {
-            const rol = ROLES.find((r) => r.label === value.toUpperCase());
-            if (rol) onKeyChange('id_rol_anual', rol.value);
-            updateField('nombre_rol', value);
-            return;
-        }
         onKeyChange(field, value);
         if (field === 'id_rol_anual') updateField('nombre_rol', nombreRol(value));
     };
 
+    const { user } = useAuth();
+
+    /* Asigna Rol checks, in order, before going on:
+       1. The rol isn't already ROLADO.
+       2. It's the year's rol and follows the rol vigente in the sequence 1 > 2 > 3 > 4 > 1: Rol vigente + 1, in the
+          rol vigente's year (from its fecha_fin), or Rol 1 of the next year after Rol 4, since a PRIMER ROL starts
+          at the end of November of the year before.
+       3. The backup and the assignment are confirmed; cancelling either one says so. */
+    const asignaRol = () => {
+        const rol = selected as RolDelAnio | null;
+        if (!rol) return;
+        if (rol.estado === 'ROLADO') {
+            window.alert('El Rol ya está Rolado');
+            return;
+        }
+        const vigente = user?.rol_vigente;
+        if (!vigente) {
+            window.alert('No hay un Rol vigente.');
+            return;
+        }
+        const siguiente = (vigente.id_rol_anual % 4) + 1;
+        const anio = Number(vigente.fecha_fin.slice(0, 4)) + (siguiente === 1 ? 1 : 0);
+        if (rol.anio !== anio || rol.id_rol_anual !== siguiente) {
+            window.alert('El Rol no es el que corresponde');
+            return;
+        }
+        if (!window.confirm('¿Ya hizo su respaldo?') || !window.confirm(`¿Desea asignar el ${describe(rol)}?`)) {
+            window.alert('Proceso cancelado');
+            return;
+        }
+        // What Asigna Rol does next isn't linked yet.
+    };
+
     const sortedRows = useMemo(
-        () => [...rows].sort((a, b) => a.anio - b.anio || a.id_rol_anual - b.id_rol_anual),
+        // Newest Año first; within a year, Rol 4 to 1.
+        () => [...rows].sort((a, b) => b.anio - a.anio || b.id_rol_anual - a.id_rol_anual),
         [rows]
     );
 
@@ -105,8 +135,7 @@ export default function CambiaRol() {
             tabLabel="Catálogo de Roles en el Año"
             statusLabel="Roles en el Año"
             {...layoutProps(rows, catalogoForm, actions)}
-            // Asigna Rol does nothing for now: the page is unlinked from the SQL tables.
-            actions={selected && <SideButtons buttons={[{ label: 'Asigna Rol', onClick: () => {} }]} />}
+            actions={selected && <SideButtons buttons={[{ label: 'Asigna Rol', onClick: asignaRol }]} />}
             fields={<CamposOutline completo fields={FIELDS} form={form} onChange={onFieldChange} />}
             reportTitle="Roles en el Año"
             pdf={{

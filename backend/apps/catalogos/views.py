@@ -34,13 +34,15 @@ class CatalogoListView(generics.ListAPIView):
 
     # The audit columns a POST stamps and the SQL for each; %s is the logged-in user.
     auditoria = {'usuario_alta': '%s', 'fecha_alta': 'GETDATE()', 'usuario_modif': 'NULL', 'fecha_modif': 'NULL'}
+    # Fields every new row gets, whatever is sent for them.
+    valores_alta: dict = {}
 
     def post(self, request):
         model = self.queryset.model
         keys = _keys(model)
         if model.objects.filter(**{key: request.data.get(key) for key in keys}).exists():
             return Response({'detail': 'Ya existe un registro con esa clave.'}, status=status.HTTP_409_CONFLICT)
-        serializer = self.get_serializer(data=request.data)
+        serializer = self.get_serializer(data={**request.data, **self.valores_alta} if self.valores_alta else request.data)
         serializer.is_valid(raise_exception=True)
 
         data = serializer.validated_data
@@ -86,7 +88,14 @@ RolesLineaTurnoListView = _list_view(models.RolesLineaTurno, 'clave', base=Param
 FaltanteEfectivoListView = _list_view(models.FaltanteEfectivo, 'clave', base=ParametroListView)
 FrecuenciaFeListView = _list_view(models.FrecuenciaFe, 'clave', base=ParametroListView)
 SancionesListView = _list_view(models.Sanciones, 'clave', base=ParametroListView)
-RolDelAnioListView = _list_view(models.RolDelAnio, 'anio', 'id_rol_anual')
+
+
+class RolDelAnioListView(_list_view(models.RolDelAnio, 'anio', 'id_rol_anual')):
+    """As the old system, the INSERT stamps only usuario_alta and fecha_alta (today, without the time),
+    and a new rol starts with estado NULL."""
+
+    auditoria = {'usuario_alta': '%s', 'fecha_alta': 'CAST(GETDATE() AS date)'}
+    valores_alta = {'estado': None}
 
 
 class CatorcenaListView(_list_view(models.Catorcena, 'anio', 'id_catorcena')):
@@ -396,7 +405,13 @@ RolesLineaTurnoItemView = _item_view(models.RolesLineaTurno, base=ParametroItemV
 FaltanteEfectivoItemView = _item_view(models.FaltanteEfectivo, base=ParametroItemView)
 FrecuenciaFeItemView = _item_view(models.FrecuenciaFe, base=ParametroItemView)
 SancionesItemView = _item_view(models.Sanciones, base=ParametroItemView)
-RolDelAnioItemView = _item_view(models.RolDelAnio)
+
+
+class RolDelAnioItemView(_item_view(models.RolDelAnio, base=ParametroItemView)):
+    """As the old system, the UPDATE sets nombre_rol, meses_q_califica and the dates but never estado,
+    and fecha_modif is today without the time."""
+
+    fijos = ('estado',)
 
 
 class CatorcenaItemView(_item_view(models.Catorcena, base=ParametroItemView)):
