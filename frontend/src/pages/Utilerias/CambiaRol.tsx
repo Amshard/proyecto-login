@@ -103,7 +103,7 @@ export default function CambiaRol() {
         const rol = selected as RolDelAnio | null;
         if (!rol) return;
         if (rol.estado === 'ROLADO') {
-            window.alert('El Rol ya está Rolado');
+            window.alert('El Rol ya fué Rolado');
             return;
         }
         const vigente = user?.rol_vigente;
