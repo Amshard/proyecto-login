@@ -25,6 +25,10 @@ export interface PdfSection<R> {
     label: (row: R) => string;
     total?: (rows: R[]) => string;
     pageBreak?: boolean;
+    /** Starts the heading under this column (index in columns) instead of at the left edge. */
+    column?: number;
+    /** Leaves out the thin line drawn above a top-level heading. */
+    noLine?: boolean;
 }
 
 /** Splits the rows into separate tables side by side, each with its title as the first column's header. */
@@ -63,6 +67,13 @@ export interface PdfReport<R> {
     centered?: boolean;
     oneLineHeaders?: boolean;
     columnPadding?: number;
+    /** Prints the pages horizontally. */
+    landscape?: boolean;
+    /** An italic line under each row, starting under the given column (index in columns). */
+    /** `span` columns wide (to the end by default); the columns after it show their `below` text. */
+    rowNote?: { text: (row: R) => string; column?: number; span?: number };
+    /** Prints the rows (not their notes) in bold. */
+    boldRows?: boolean;
 }
 
 const byCode = (a: string, b: string) =>
@@ -82,7 +93,7 @@ const COUNT_PAGE_TOP = 96;
 const SUBTITLE_SPACE = 14;
 const COUNT_LINE_GAP = 18;
 
-type TableLabel = { content: string; styles: Partial<Styles>; fromSection: boolean };
+type TableLabel = { content: string; styles: Partial<Styles>; fromSection: boolean; column?: number };
 type TableArea = { pageTop?: number; left?: number; right?: number; firstHeader?: string };
 
 function splitBy<R>(rows: R[], key: (row: R) => string): R[][] {
@@ -124,6 +135,9 @@ function buildCatalogoPdfBlob<R>({
     centered = false,
     oneLineHeaders = false,
     columnPadding = 4,
+    landscape = false,
+    rowNote,
+    boldRows = false,
 }: PdfReport<R>): Blob {
     const idColumn = columns[0];
     const sortKeys = [...(group ? [group.key] : []), ...(tables ? [tables.key] : []), ...sections.map((s) => s.key)];
@@ -133,7 +147,8 @@ function buildCatalogoPdfBlob<R>({
             (idColumn && sortById ? byCode(cellText(idColumn, a), cellText(idColumn, b)) : 0)
     );
 
-    const doc = new jsPDF({ orientation: 'portrait', unit: 'pt' });
+    const orientation = landscape ? 'landscape' : 'portrait';
+    const doc = new jsPDF({ orientation, unit: 'pt' });
 
     const pageWidth = doc.internal.pageSize.getWidth();
     const pageHeight = doc.internal.pageSize.getHeight();
@@ -220,24 +235,50 @@ function buildCatalogoPdfBlob<R>({
             spans.push(span);
             blocks.push(Math.max(block, 0));
         };
-        const spanRow = (content: string, styles: Partial<Styles>, heading: boolean) =>
-            push([{ content, colSpan: tableColumns.length, styles }], true, heading);
+        const spanRow = (content: string, styles: Partial<Styles>, heading: boolean, column = 0) => {
+            const skip = column && column + (leftSpacer ? 1 : 0);
+            push(
+                [
+                    ...(skip ? [{ content: '', colSpan: skip, styles }] : []),
+                    { content, colSpan: tableColumns.length - skip, styles },
+                ],
+                true,
+                heading
+            );
+        };
         const addRows = (sectionRows: R[], level: number) => {
             const section = sections[level];
             if (!section) {
                 sectionRows.forEach((row, i) => {
                     const previous = sectionRows[i - 1];
                     push(
-                        tableColumns.map((c) =>
-                            c.repeatKey && previous && c.repeatKey(row) === c.repeatKey(previous) ? '' : cellText(c, row)
-                        ),
+                        tableColumns.map((c) => {
+                            const text = c.repeatKey && previous && c.repeatKey(row) === c.repeatKey(previous) ? '' : cellText(c, row);
+                            return boldRows ? { content: text, styles: { fontStyle: 'bold' as const } } : text;
+                        }),
                         false
                     );
+                    if (rowNote) {
+                        const noteStyle = { fontStyle: 'italic' as const, cellPadding: { top: 0, right: 4, bottom: gap(4), left: 4 } };
+                        const start = rowNote.column ? rowNote.column + (leftSpacer ? 1 : 0) : 0;
+                        const span = rowNote.span ?? tableColumns.length - start;
+                        push(
+                            [
+                                ...(start ? [{ content: '', colSpan: start, styles: noteStyle }] : []),
+                                { content: rowNote.text(row), colSpan: span, styles: noteStyle },
+                                ...tableColumns.slice(start + span).map((c) => ({
+                                    content: c.below?.(row) ?? '',
+                                    styles: { ...noteStyle, ...(c.center && { halign: 'center' as const }) },
+                                })),
+                            ],
+                            true
+                        );
+                    }
                 });
                 return;
             }
             splitBy(sectionRows, section.key).forEach((group) => {
-                if (!(headed && level === 0)) spanRow(section.label(group[0]), headingStyle(level), true);
+                if (!(headed && level === 0)) spanRow(section.label(group[0]), { ...headingStyle(level), ...(section.noLine && { lineWidth: 0 }) }, true, section.column);
                 addRows(group, level + 1);
                 if (section.total) spanRow(section.total(group), totalStyle(), false);
             });
@@ -247,6 +288,15 @@ function buildCatalogoPdfBlob<R>({
     };
 
     const BOTTOM_MARGIN = 40;
+
+    /** The heading repeated in the table header on every page, starting under its column. */
+    const labelRow = ({ content, styles, column }: TableLabel) => {
+        const skip = column ? column + (leftSpacer ? 1 : 0) : 0;
+        return [
+            ...(skip ? [{ content: '', colSpan: skip, styles }] : []),
+            { content, colSpan: tableColumns.length - skip, styles },
+        ];
+    };
 
     const tableOptions = (
         body: RowInput[],
@@ -271,7 +321,7 @@ function buildCatalogoPdfBlob<R>({
             theme: 'plain',
             head: [
                 tableColumns.map((c, i) => (c.centerHeader ? { content: header(c, i), styles: { halign: 'center' as const } } : header(c, i))),
-                ...(label ? [[{ content: label.content, colSpan: tableColumns.length, styles: label.styles }]] : []),
+                ...(label ? [labelRow(label)] : []),
             ],
             body,
             foot,
@@ -299,8 +349,14 @@ function buildCatalogoPdfBlob<R>({
                 if (section === 'body' && spans[row.index]) return;
                 const pdfColumn = tableColumns[column.index];
                 let offset = pdfColumn?.indent ?? 0;
-                if (pdfColumn?.center && section === 'body') {
-                    offset += (widthOf(pdfColumn, column.index) - doc.getTextWidth(cell.text.join(''))) / 2;
+                if (pdfColumn?.center && section === 'body' && !pdfColumn.header) {
+                    // With no header to center under, the text is centered in the cell, like its `below` text.
+                    cell.styles.halign = 'center';
+                } else if (pdfColumn?.center && section === 'body') {
+                    const width = widthOf(pdfColumn, column.index);
+                    // Measuring the width resets the font, so the cell's own (e.g. bold) font is set back before measuring and drawing its text.
+                    doc.setFont('helvetica', cell.styles.fontStyle);
+                    offset += (width - doc.getTextWidth(cell.text.join(''))) / 2;
                 }
                 if (!offset) return;
                 cell.styles.cellPadding = {
@@ -336,7 +392,7 @@ function buildCatalogoPdfBlob<R>({
             autoTable(doc, tableOptions(body, spans, foot, top, columnStyles, label, area));
             return;
         }
-        const scratch = new jsPDF({ orientation: 'portrait', unit: 'pt' });
+        const scratch = new jsPDF({ orientation, unit: 'pt' });
         autoTable(scratch, {
             ...tableOptions(body, spans, foot, top, columnStyles, label),
             rowPageBreak: 'avoid',
@@ -422,7 +478,12 @@ function buildCatalogoPdfBlob<R>({
         const pageHeadingStyles = { ...headingStyle(0), lineWidth: 0 };
         pages.forEach((pageRows, index) => {
             if (index > 0) doc.addPage();
-            const label = pageSection && { content: pageSection.label(pageRows[0]), styles: pageHeadingStyles, fromSection: true };
+            const label = pageSection && {
+                content: pageSection.label(pageRows[0]),
+                styles: pageHeadingStyles,
+                fromSection: true,
+                column: pageSection.column,
+            };
             drawTable(pageRows, index === pages.length - 1, TABLE_TOP + headerShift, label);
         });
         finalY = lastTableY();

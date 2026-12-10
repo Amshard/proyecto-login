@@ -1,5 +1,13 @@
 import { useMemo } from 'react';
-import { createRolDelAnio, deleteRolDelAnio, getRolesDelAnio, updateRolDelAnio, type RolDelAnio } from '../../api/catalogos';
+import {
+    apiErrorMessage,
+    cambiaRolVigente,
+    createRolDelAnio,
+    deleteRolDelAnio,
+    getRolesDelAnio,
+    updateRolDelAnio,
+    type RolDelAnio,
+} from '../../api/catalogos';
 import CatalogoLayout from '../../components/CatalogoLayout';
 import { useAuth } from '../../context/useAuth';
 import DataTable, { type Column } from '../../components/DataTable';
@@ -53,6 +61,11 @@ const COLUMNS: Column<RolDelAnio>[] = [
     { header: 'Estado', cell: (r) => r.estado, center: true },
 ];
 
+// The PDF leaves out Año (each year has its own Año line) and names Del and Al in full.
+const PDF_COLUMNS = COLUMNS.slice(1).map((c) =>
+    c.header === 'Del' ? { ...c, header: 'Fecha Inicial' } : c.header === 'Al' ? { ...c, header: 'Fecha Final' } : c
+);
+
 const formToRow = (form: RolForm, previous?: RolDelAnio): RolDelAnio => ({
     anio: Number(form.anio),
     id_rol_anual: Number(form.id_rol_anual),
@@ -91,7 +104,7 @@ export default function CambiaRol() {
         if (field === 'id_rol_anual') updateField('nombre_rol', nombreRol(value));
     };
 
-    const { user } = useAuth();
+    const { user, refreshUser } = useAuth();
 
     /* Asigna Rol checks, in order, before going on:
        1. The rol isn't already ROLADO.
@@ -99,11 +112,11 @@ export default function CambiaRol() {
           rol vigente's year (from its fecha_fin), or Rol 1 of the next year after Rol 4, since a PRIMER ROL starts
           at the end of November of the year before.
        3. The backup and the assignment are confirmed; cancelling either one says so. */
-    const asignaRol = () => {
+    const asignaRol = async () => {
         const rol = selected as RolDelAnio | null;
         if (!rol) return;
         if (rol.estado === 'ROLADO') {
-            window.alert('El Rol ya fué Rolado');
+            window.alert('Este Rol ya NO se puede asignar');
             return;
         }
         const vigente = user?.rol_vigente;
@@ -111,17 +124,25 @@ export default function CambiaRol() {
             window.alert('No hay un Rol vigente.');
             return;
         }
-        const siguiente = (vigente.id_rol_anual % 4) + 1;
+        /*const siguiente = (vigente.id_rol_anual % 4) + 1;
         const anio = Number(vigente.fecha_fin.slice(0, 4)) + (siguiente === 1 ? 1 : 0);
         if (rol.anio !== anio || rol.id_rol_anual !== siguiente) {
             window.alert('El Rol no es el que corresponde');
             return;
-        }
-        if (!window.confirm('¿Ya hizo su respaldo?') || !window.confirm(`¿Desea asignar el ${describe(rol)}?`)) {
+        }*/
+        if (!window.confirm('Antes de asignar el nuevo Rol respalde por favor ¿Ya hizo su respaldo?') || !window.confirm(`¿Desea asignar el ${describe(rol)} para el siguiente Trimestre?`)) {
             window.alert('Proceso cancelado');
             return;
         }
-        // What Asigna Rol does next isn't linked yet.
+        // rolvigente's row is deleted and replaced by the selected rol, in one transaction on the server.
+        try {
+            await cambiaRolVigente(rol);
+            await refreshUser();
+        } catch (error) {
+            window.alert(apiErrorMessage(error, 'No se pudo asignar el Rol.'));
+            return;
+        }
+        window.alert(`Se asignó el ${describe(rol)}`);
     };
 
     const sortedRows = useMemo(
@@ -129,6 +150,8 @@ export default function CambiaRol() {
         () => [...rows].sort((a, b) => b.anio - a.anio || b.id_rol_anual - a.id_rol_anual),
         [rows]
     );
+    // The PDF goes the other way: oldest Año first; within a year, Rol 1 to 4.
+    const pdfRows = useMemo(() => [...sortedRows].reverse(), [sortedRows]);
 
     return (
         <CatalogoLayout
@@ -139,11 +162,21 @@ export default function CambiaRol() {
             fields={<CamposOutline completo fields={FIELDS} form={form} onChange={onFieldChange} />}
             reportTitle="Roles en el Año"
             pdf={{
-                title: 'ROLES EN EL AÑO',
-                footerTitle: 'RptRolesAnio',
-                columns: COLUMNS,
-                rows: sortedRows,
-                countLabel: 'Total de Roles',
+                title: 'CATÁLOGO DE ROLES EN EL AÑO',
+                footerTitle: 'RptRolesDelAño',
+                columns: PDF_COLUMNS,
+                rows: pdfRows,
+                // A year's Año line, its roles and its total never split across pages.
+                keepTogether: true,
+                countLabel: 'Total de Roles en el Catálogo',
+                sections: [
+                    {
+                        key: (r) => String(r.anio),
+                        label: (r) => `Año ${r.anio}`,
+                        total: (rs) => `Total de ${rs.length} Roles en el Año ${rs[0].anio}`,
+                        noLine: true,
+                    },
+                ],
             }}
         >
             <DataTable

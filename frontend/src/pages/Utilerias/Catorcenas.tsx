@@ -110,6 +110,22 @@ const COLUMNS: Column<Catorcena>[] = [
     { header: 'Periodo', cell: (r) => r.periodo },
 ];
 
+/** The PDF shows Catorcena, Descripción, the dates (Del and Al named in full) and the 14 days. */
+const [, COL_CATORCENA, COL_DESCRIPCION, , COL_DEL, COL_AL] = COLUMNS;
+const PDF_COLUMNS: Column<Catorcena>[] = [
+    COL_CATORCENA,
+    COL_DESCRIPCION,
+    { ...COL_DEL, header: 'Fecha Inicial' },
+    { ...COL_AL, header: 'Fecha Fin' },
+    // Each day: its weekday on the catorcena line, its day number on the Periodo line below.
+    ...Array.from({ length: DIAS }, (_, i): Column<Catorcena> => ({
+        header: '',
+        cell: () => SEMANA[i % 7],
+        center: true,
+        below: (r) => String(r[`dia${i + 1}`] ?? ''),
+    })),
+];
+
 const TABLA_COLUMNS: Column<Catorcena>[] = [
     ...COLUMNS,
     ...Array.from({ length: DIAS }, (_, i): Column<Catorcena> => ({
@@ -192,7 +208,7 @@ export default function Catorcenas() {
 
     return (
         <CatalogoLayout
-            tabLabel="Catorcenas del Año"
+            tabLabel="Catálogo de catorcenas"
             statusLabel="Catálogo de Catorcenas"
             {...layoutProps(filasDelAnio, catalogoForm, actions)}
             fields={
@@ -206,11 +222,15 @@ export default function Catorcenas() {
             }
             reportTitle="Catorcenas del Año"
             pdf={{
-                title: 'CATORCENAS DEL AÑO',
-                footerTitle: 'RptCatorcenas',
-                columns: COLUMNS,
-                rows: sortedRows,
-                countLabel: 'Total de Catorcenas',
+                title: 'CATÁLOGO DE CATORCENAS EN EL AÑO',
+                footerTitle: 'RptCatCatorcenas',
+                columns: PDF_COLUMNS,
+                rows: filasDelAnio,
+                countLabel: 'Total Catorcenas Registradas',
+                landscape: true,
+                rowNote: { text: (r) => r.periodo, column: 1, span: 3 },
+                boldRows: true,
+                sections: [{ key: (r) => String(r.anio), label: (r) => `Año ${r.anio}`, column: 1, pageBreak: true }],
             }}
         >
             <DataTable

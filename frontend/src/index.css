@@ -322,8 +322,10 @@ p {
 .stc-status-square {
   background: var(--stc-fondo-caja);
   border: 1px solid var(--stc-borde-caja);
-  padding: 2px clamp(4px, 4vw, 70px);
-  flex: 0 1 270px;
+  /* Same box size as with the old clamp(4px, 4vw, 70px) side padding, which now goes to the text. */
+  --stc-status-extra: calc(2 * clamp(4px, 4vw, 70px) - 8px);
+  padding: 2px 4px;
+  flex: 0 1 calc(270px + var(--stc-status-extra));
   min-width: 0;
   overflow: hidden;
   white-space: nowrap;
@@ -331,7 +333,7 @@ p {
 }
 
 .stc-status-row-lower .stc-status-square {
-  flex-basis: 360px;
+  flex-basis: calc(360px + var(--stc-status-extra));
 }
 
 body:has(.stc-login-page) #root {

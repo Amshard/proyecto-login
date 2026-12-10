@@ -21,6 +21,8 @@ export interface Column<R> {
     centerHeader?: boolean;
     repeatKey?: (row: R) => string;
     above?: ReactNode;
+    /** PDF only: the text this column shows on a report's rowNote line. */
+    below?: (row: R) => string;
 }
 
 interface DataTableProps<R> {
