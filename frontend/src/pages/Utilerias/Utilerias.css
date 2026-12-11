@@ -1,9 +1,13 @@
+/* Estilos de las páginas de Utilerías. */
+
+/* Las etiquetas de los campos miden lo que su texto, sin partirse. */
 .stc-utilerias-campos .stc-field-label,
 .stc-utilerias-fila .stc-field-label {
   width: auto;
   white-space: nowrap;
 }
 
+/* Parámetros para Calificación: los campos y las tablas en una fila centrada. */
 .stc-utilerias-fila {
   display: flex;
   flex: 1;
@@ -13,6 +17,7 @@
   gap: 32px;
 }
 
+/* El recuadro de los campos, de ancho fijo y sin borde. */
 .stc-utilerias-fila > .stc-manual-fields {
   box-sizing: border-box;
   flex: none;
@@ -28,6 +33,7 @@
   align-items: center;
 }
 
+/* Cada tabla, de hasta 520px, con su nota opcional arriba. */
 .stc-utilerias-tabla {
   display: flex;
   flex: 0 1 520px;
@@ -41,6 +47,7 @@
   width: 100%;
 }
 
+/* La nota sobre la tabla (p. ej. en Sanciones). */
 .stc-utilerias-nota {
   margin: 0;
   color: black;
@@ -52,38 +59,34 @@
   width: 100%;
 }
 
+/* Títulos de los recuadros en negro e itálica. */
 .stc-utilerias-fila :is(.stc-report-options-title, .stc-table-frame-title) {
   color: black;
   font-style: italic;
 }
 
-.stc-table-roles th:nth-child(n) {
+/* Las columnas de cada tabla se reparten su ancho, excepto las que tienen medida abajo. */
+:is(.stc-table-roles, .stc-table-catorcenas, .stc-table-usuarios) th:nth-child(n) {
   width: auto;
 }
 
-.stc-table-roles th:nth-child(-n + 2) {
+/* Año y Rol / Año y Catorcena */
+:is(.stc-table-roles, .stc-table-catorcenas) th:nth-child(-n + 2) {
   width: 90px;
 }
 
+/* La tabla de Roles ocupa el 85% del ancho, centrada. */
 .stc-table-frame:has(.stc-table-roles) {
   box-sizing: border-box;
   width: 85%;
   margin-inline: auto;
 }
 
-/* Año and Catorcena are 90px, Periodo 520px and the 14 days 50px each (700px in all); Descripción,
-   Mes, Del and Al share what's left. The table is the frame's width plus the days, but never under
-   2000px so those four keep room, and what doesn't fit scrolls sideways. */
+/* Año y Catorcena miden 90px, Periodo 520px y los 14 días 50px cada uno (700px en total); Descripción,
+   Mes, Del y Al se reparten el resto. La tabla mide el ancho del recuadro más los días, pero nunca menos
+   de 2000px para que esas cuatro tengan espacio, y lo que no cabe se recorre de lado. */
 .stc-table-catorcenas {
   width: max(calc(100% + 700px), 2000px);
-}
-
-.stc-table-catorcenas th:nth-child(n) {
-  width: auto;
-}
-
-.stc-table-catorcenas th:nth-child(-n + 2) {
-  width: 90px;
 }
 
 /* Periodo */
@@ -91,7 +94,7 @@
   width: 520px;
 }
 
-/* The 14 days */
+/* Los 14 días */
 .stc-table-catorcenas th:nth-child(n + 8) {
   box-sizing: border-box;
   width: 50px;
@@ -103,19 +106,20 @@
   padding-inline: 4px;
 }
 
-/* A fieldset, and the page's main area (a flex item), grow to fit their content by default;
-   this keeps them at the window's width so the table scrolls inside its frame. */
+/* Un fieldset, y el área principal de la página (un elemento flex), crecen por omisión para que quepa su
+   contenido; esto los mantiene al ancho de la ventana para que la tabla se recorra dentro de su recuadro. */
 .stc-table-frame:has(.stc-table-catorcenas),
 .stc-content:has(.stc-table-catorcenas) {
   min-width: 0;
 }
 
-/* Descripción in orange, like the Año and Catorcena header columns. */
+/* Descripción en naranja, como las columnas de encabezado Año y Catorcena. */
 .stc-table-catorcenas tr:not(.stc-table-row-active, .stc-table-row-selected) td:nth-child(3) {
   background: var(--stc-naranja);
   border-color: black;
 }
 
+/* Formulario de Catorcenas: Año y Periodo arriba; abajo, el recuadro con los campos y los 14 días. */
 .stc-catorcena-fields {
   display: flex;
   flex-direction: column;
@@ -144,6 +148,7 @@
   gap: 12px 52px;
 }
 
+/* Las dos semanas de la catorcena, lado a lado. */
 .stc-catorcena-semanas {
   display: flex;
   justify-content: center;
@@ -155,6 +160,7 @@
   gap: 24px;
 }
 
+/* Cada día: su número (D1..D14), su letra y la caja con el día del mes. */
 .stc-catorcena-dia {
   display: flex;
   flex-direction: column;
@@ -178,13 +184,8 @@
   text-align: center;
 }
 
-.stc-table-usuarios th:nth-child(n) {
-  width: auto;
-}
-
-.stc-table-usuarios th:nth-child(1),
-.stc-table-usuarios th:nth-child(4),
-.stc-table-usuarios th:nth-child(5) {
+/* Usuarios: Registro, Estatus y Tipo angostas; Usuario 80px; Descripcion 20%. */
+.stc-table-usuarios :is(th:nth-child(1), th:nth-child(4), th:nth-child(5)) {
   width: 60px;
 }
 

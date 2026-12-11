@@ -1,6 +1,9 @@
 import { rolesLineaTurnoApi } from '../../../api/catalogos';
 import ParametroPage from './ParametroPage';
 
+/* Parámetro de calificación: Roles en la Línea y en el Turno (20% de la calificación): puntos por roles cumplidos,
+   con una tabla para la línea (10%) y otra para el turno (10%), que comparten los mismos registros. */
+
 export default function RolesLineaTurno() {
     return (
         <ParametroPage

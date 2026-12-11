@@ -26,6 +26,9 @@ import {
 import { SideButtons } from '../Procesos/ProcesoControls';
 import './Utilerias.css';
 
+/* Catálogo de Roles en el Año (cat_rolesdelaño): alta, cambio y baja de los 4 roles de cada año,
+   y el botón Asigna Rol, que hace del rol seleccionado el rol vigente (tabla rolvigente). */
+
 type RolForm = Record<'anio' | 'id_rol_anual' | 'nombre_rol' | 'meses_q_califica' | 'fecha_ini' | 'fecha_fin', string>;
 
 const EMPTY_FORM: RolForm = { anio: '', id_rol_anual: '', nombre_rol: '', meses_q_califica: '', fecha_ini: '', fecha_fin: '' };
@@ -42,30 +45,28 @@ const nombreRol = (rol: string) => ROLES.find((r) => r.value === rol)?.label ?? 
 const FIELDS = [
     { ...codeField('anio', 'Año', 5, { width: 50, numeric: true }), isKey: true },
     { ...codeField('id_rol_anual', 'Rol', 1, { width: 15, allowedChars: '1234' }), isKey: true, options: ROLES },
-    // Filled from Rol (1 = PRIMER ROL, 2 = SEGUNDO ROL...), so it can't be typed in.
+    // Se llena a partir del Rol (1 = PRIMER ROL, 2 = SEGUNDO ROL...), por eso no se puede teclear.
     { ...textField('nombre_rol', 'Nombre', 150, { maxLength: 12 }), readOnly: true },
     textField('meses_q_califica', 'Meses que Califica', 150, { maxLength: 12 }),
     dateField('fecha_ini', 'Del'),
     dateField('fecha_fin', 'Al'),
 ];
 
-const fecha = (value: string) => ddmmyyyy(value.slice(0, 10));
-
 const COLUMNS: Column<RolDelAnio>[] = [
     { header: 'Año', cell: (r) => r.anio, center: true },
     { header: 'Rol', cell: (r) => r.id_rol_anual, center: true },
     { header: 'Nombre', cell: (r) => r.nombre_rol },
     { header: 'Meses que Califica', cell: (r) => r.meses_q_califica },
-    { header: 'Del', cell: (r) => fecha(r.fecha_ini), center: true },
-    { header: 'Al', cell: (r) => fecha(r.fecha_fin), center: true },
+    { header: 'Del', cell: (r) => ddmmyyyy(r.fecha_ini), center: true },
+    { header: 'Al', cell: (r) => ddmmyyyy(r.fecha_fin), center: true },
     { header: 'Estado', cell: (r) => r.estado, center: true },
 ];
 
-// The PDF leaves out Año (each year has its own Año line) and names Del and Al in full.
 const PDF_COLUMNS = COLUMNS.slice(1).map((c) =>
     c.header === 'Del' ? { ...c, header: 'Fecha Inicial' } : c.header === 'Al' ? { ...c, header: 'Fecha Final' } : c
 );
 
+// Convierte el formulario en el registro que se envía al servidor; el Estado se conserva del registro anterior.
 const formToRow = (form: RolForm, previous?: RolDelAnio): RolDelAnio => ({
     anio: Number(form.anio),
     id_rol_anual: Number(form.id_rol_anual),
@@ -80,7 +81,8 @@ const describe = (r: RolDelAnio) => `${r.nombre_rol} ${r.anio}`;
 
 export default function CambiaRol() {
     const [rows, setRows] = useCatalogoRows(getRolesDelAnio);
-    // Every box must be filled for Guardar and Modificar (all of EMPTY_FORM's fields are required by default).
+    const { user, refreshUser } = useAuth();
+    // Todos los campos deben estar llenos para Guardar y Modificar (por omisión todos los de EMPTY_FORM son obligatorios).
     const catalogoForm = useCatalogoForm(EMPTY_FORM, {
         fields: FIELDS,
         checks: {
@@ -96,6 +98,7 @@ export default function CambiaRol() {
         describe,
     });
 
+    // Al teclear Año y Rol, si ya existe ese registro se muestra en el formulario.
     const onKeyChange = keyChange(['anio', 'id_rol_anual'], (f) =>
         rows.find((r) => String(r.anio) === f.anio && String(r.id_rol_anual) === f.id_rol_anual)
     );
@@ -104,14 +107,12 @@ export default function CambiaRol() {
         if (field === 'id_rol_anual') updateField('nombre_rol', nombreRol(value));
     };
 
-    const { user, refreshUser } = useAuth();
-
-    /* Asigna Rol checks, in order, before going on:
-       1. The rol isn't already ROLADO.
-       2. It's the year's rol and follows the rol vigente in the sequence 1 > 2 > 3 > 4 > 1: Rol vigente + 1, in the
-          rol vigente's year (from its fecha_fin), or Rol 1 of the next year after Rol 4, since a PRIMER ROL starts
-          at the end of November of the year before.
-       3. The backup and the assignment are confirmed; cancelling either one says so. */
+    /* Asigna Rol revisa, en orden, antes de continuar:
+       1. Que el rol no esté ya ROLADO.
+       2. Que sea el rol que sigue al rol vigente en la secuencia 1 > 2 > 3 > 4 > 1: Rol vigente + 1, en el año
+          del rol vigente (según su fecha_fin), o el Rol 1 del año siguiente después del Rol 4, ya que un PRIMER ROL
+          inicia a fines de noviembre del año anterior. (Esta revisión está desactivada por ahora.)
+       3. Que se confirmen el respaldo y la asignación; si se cancela cualquiera de los dos, se avisa. */
     const asignaRol = async () => {
         const rol = selected as RolDelAnio | null;
         if (!rol) return;
@@ -124,17 +125,18 @@ export default function CambiaRol() {
             window.alert('No hay un Rol vigente.');
             return;
         }
-        /*const siguiente = (vigente.id_rol_anual % 4) + 1;
+        const siguiente = (vigente.id_rol_anual % 4) + 1;
         const anio = Number(vigente.fecha_fin.slice(0, 4)) + (siguiente === 1 ? 1 : 0);
         if (rol.anio !== anio || rol.id_rol_anual !== siguiente) {
             window.alert('El Rol no es el que corresponde');
             return;
-        }*/
+        }
         if (!window.confirm('Antes de asignar el nuevo Rol respalde por favor ¿Ya hizo su respaldo?') || !window.confirm(`¿Desea asignar el ${describe(rol)} para el siguiente Trimestre?`)) {
             window.alert('Proceso cancelado');
             return;
         }
-        // rolvigente's row is deleted and replaced by the selected rol, in one transaction on the server.
+        // En el servidor, en una sola transacción, se borra el registro de rolvigente y se reemplaza por el rol
+        // seleccionado; después se recarga el usuario para que la barra de estado muestre el nuevo rol vigente.
         try {
             await cambiaRolVigente(rol);
             await refreshUser();
@@ -146,11 +148,11 @@ export default function CambiaRol() {
     };
 
     const sortedRows = useMemo(
-        // Newest Año first; within a year, Rol 4 to 1.
+        // Primero el Año más reciente; dentro de cada año, del Rol 4 al 1.
         () => [...rows].sort((a, b) => b.anio - a.anio || b.id_rol_anual - a.id_rol_anual),
         [rows]
     );
-    // The PDF goes the other way: oldest Año first; within a year, Rol 1 to 4.
+    // El PDF va al revés: primero el Año más antiguo; dentro de cada año, del Rol 1 al 4.
     const pdfRows = useMemo(() => [...sortedRows].reverse(), [sortedRows]);
 
     return (
@@ -166,7 +168,6 @@ export default function CambiaRol() {
                 footerTitle: 'RptRolesDelAño',
                 columns: PDF_COLUMNS,
                 rows: pdfRows,
-                // A year's Año line, its roles and its total never split across pages.
                 keepTogether: true,
                 countLabel: 'Total de Roles en el Catálogo',
                 sections: [

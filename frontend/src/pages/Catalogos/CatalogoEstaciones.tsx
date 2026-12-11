@@ -26,10 +26,15 @@ import {
     useCatalogoRows,
 } from './useCatalogo';
 
+/* Catálogo de Estaciones: alta, cambio y baja de las estaciones de cada línea. */
+
+// Valores del formulario; todos son texto mientras se capturan.
 type EstacionForm = Record<keyof Estacion, string>;
 
 const EMPTY_FORM: EstacionForm = { id_linea: '', id_estacion: '', nombre_estacion: '' };
 
+/* Campos: Línea (con su nombre al lado) en una línea, y Estación con su nombre en otra.
+   Línea y Estación forman la llave. */
 const FIELDS = [
     labelKey(codeField('id_linea', 'Línea', 2, { padTo: 2, allowedChars: CODE_CHARS })),
     { ...textField('nombre_linea', 'ㅤ', 280), readOnly: true, breakAfter: true },
@@ -37,12 +42,14 @@ const FIELDS = [
     textField('nombre_estacion', 'ㅤ', 280, { maxLength: 25 }),
 ];
 
+// Columnas de la tabla.
 const COLUMNS: Column<Estacion>[] = [
     { header: 'Línea', cell: (r) => r.id_linea },
     { header: 'Estación', cell: (r) => r.id_estacion },
     { header: 'Nombre de Estación', cell: (r) => r.nombre_estacion },
 ];
 
+// Datos fijos del PDF; las estaciones van agrupadas por línea.
 const PDF = { title: 'CATÁLOGO DE ESTACIONES', footerTitle: 'RptCatEstaciones',
     columns: [
         { header: 'Estación', cell: (r) => r.id_estacion, indent: 40, fit: true },
@@ -56,11 +63,13 @@ const PDF = { title: 'CATÁLOGO DE ESTACIONES', footerTitle: 'RptCatEstaciones',
 export default function CatalogoEstaciones() {
     const [rows, setRows] = useCatalogoRows(getEstaciones);
     const [lineas] = useCatalogoRows(getLineas);
+    // Nombre de una línea a partir de su código.
     const nombreDeLinea = useMemo(() => {
         const nombres = new Map(lineas.map((l) => [l.id_linea, lineaName(l)]));
         return (id: string) => nombres.get(id) ?? '';
     }, [lineas]);
 
+    // La línea tecleada debe existir en el catálogo de líneas.
     const catalogoForm = useCatalogoForm(EMPTY_FORM, {
         fields: FIELDS,
         checks: {
@@ -77,8 +86,11 @@ export default function CatalogoEstaciones() {
         remove: (r) => deleteEstacion(r.id_linea, r.id_estacion),
     });
 
+    // La línea tecleada, con sus 2 dígitos.
     const idLinea = padCode(form.id_linea);
 
+    /* Opciones de los campos: las líneas existentes, y las estaciones de la línea elegida;
+       el número de estación no puede pasar del mayor de esa línea. */
     const fields = useMemo(() => {
         const lineaCodes = lineas.map((l) => l.id_linea);
         const estacionesDeLinea = rows.filter((r) => r.id_linea === idLinea);
@@ -96,6 +108,7 @@ export default function CatalogoEstaciones() {
         return conExtras(FIELDS, extra);
     }, [lineas, rows, idLinea]);
 
+    // PDF sin la línea 00, con el nombre y el total de estaciones de cada línea.
     const pdf = useMemo(
         () => ({
             ...PDF,
@@ -110,6 +123,7 @@ export default function CatalogoEstaciones() {
         [rows, nombreDeLinea]
     );
 
+    // Al teclear una Línea y Estación existentes se muestra el registro.
     const keyFieldChange = keyChange(['id_linea', 'id_estacion'], (f) =>
         rows.find((r) => r.id_linea === padCode(f.id_linea) && r.id_estacion === padCode(f.id_estacion))
     );

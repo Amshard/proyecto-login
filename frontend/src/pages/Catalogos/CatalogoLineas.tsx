@@ -17,8 +17,12 @@ import {
     useCatalogoRows,
 } from './useCatalogo';
 
+/* Catálogo de Líneas: alta, cambio y baja de las líneas de la red, con sus terminales, totales y permanencia. */
+
+// Valores del formulario; todos son texto mientras se capturan.
 type LineaForm = Record<keyof Linea, string>;
 
+// Las dos direcciones de una línea siempre son 1 y 2.
 const DIR_INI = '1';
 const DIR_FIN = '2';
 
@@ -34,8 +38,10 @@ const EMPTY_FORM: LineaForm = {
     id_permanencia: '',
 };
 
+// Opciones de los campos de cantidades (no aceptan cero).
 const COUNT = { width: 20, wrap: 80, numeric: true, nonZero: true };
 
+// Campos: la línea con sus dos terminales en una línea; abajo las cantidades y la permanencia.
 const FIELDS = [
     { ...codeField('id_linea', 'Línea', 2, { padTo: 2, allowedChars: CODE_CHARS }), isKey: true },
     { ...codeField('dirdelinea1', 'DirIni', 5, { width: 10, wrap: 10, numeric: true }), readOnly: true },
@@ -48,8 +54,11 @@ const FIELDS = [
     codeField('id_permanencia', 'Permanencia', 1, { width: 10, wrap: 10, numeric: true }),
 ];
 
+// Todos los campos son obligatorios.
 const REQUIRED = FIELDS.map((field) => field.key);
 
+/* Nombre y descripción de la permanencia elegida (solo lectura); se ocultan sin permanencia,
+   conservando su espacio. */
 const PERMA_FIELDS = [
     { ...textField('nombre_perma', 'Nombre Permanencia', 150), readOnly: true },
     { ...textField('descripcion', 'Descripción', 250), readOnly: true },
@@ -59,6 +68,7 @@ const HIDDEN_PERMA_FIELDS = PERMA_FIELDS.map((field) => ({
     wrapStyle: { ...field.wrapStyle, visibility: 'hidden' as const },
 }));
 
+// Datos fijos del PDF.
 const PDF = {
     title: 'CATALOGO DE LÍNEAS',
     footerTitle: 'RptCatLineas',
@@ -70,9 +80,11 @@ const PDF = {
     rowPadding: 7,
 };
 
+// Une los textos que no estén vacíos; convierte una cantidad tecleada en número (o null si está vacía).
 const joinParts = (separator: string, ...parts: (string | null | undefined)[]) => parts.filter(Boolean).join(separator);
 const toNumberOrNull = (value: string) => (value ? Number(value) : null);
 
+// Convierte el formulario en el registro que se envía al servidor.
 const formToLinea = (form: LineaForm): Linea => ({
     id_linea: form.id_linea,
     dirdelinea1: Number(DIR_INI),
@@ -88,6 +100,7 @@ const formToLinea = (form: LineaForm): Linea => ({
 export default function CatalogoLineas() {
     const [rows, setRows] = useCatalogoRows(getLineas);
     const [permanencias] = useCatalogoRows(getPermanencias);
+    // La permanencia tecleada debe existir en el catálogo de permanencias.
     const catalogoForm = useCatalogoForm(EMPTY_FORM, {
         required: REQUIRED,
         fields: FIELDS,
@@ -106,6 +119,7 @@ export default function CatalogoLineas() {
         describe: (r) => `Línea ${r.id_linea}`,
     });
 
+    // Columnas de la tabla y del PDF, con los datos de la permanencia de cada línea.
     const { permanencia, columns, pdfColumns } = useMemo(() => {
         const porId = new Map(permanencias.map((p) => [p.id_permanencia, p]));
         const permanencia = (id: string | null) => (id ? porId.get(id) : undefined);
@@ -136,6 +150,7 @@ export default function CatalogoLineas() {
         };
     }, [permanencias]);
 
+    // Opciones de los campos: Línea sugiere las existentes; Permanencia solo acepta las del catálogo.
     const fields = useMemo(() => {
         const lineaCodes = rows.map((r) => r.id_linea);
         const extra: Record<string, object> = {
@@ -151,11 +166,13 @@ export default function CatalogoLineas() {
         ];
     }, [rows, permanencias, form.id_permanencia]);
 
+    // Líneas ordenadas por su código.
     const sortedRows = useMemo(
         () => [...rows].sort((a, b) => (a.id_linea < b.id_linea ? -1 : a.id_linea > b.id_linea ? 1 : 0)),
         [rows]
     );
 
+    // Al teclear una línea existente se muestra en el formulario.
     const lineaChange = keyChange(['id_linea'], (f) => rows.find((r) => r.id_linea === padCode(f.id_linea)));
     const formPerma = permanencia(form.id_permanencia);
 

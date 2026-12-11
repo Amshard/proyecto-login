@@ -1,13 +1,18 @@
+/* Estilos de las páginas de catálogo. */
+
+/* Fila de los datos del rol (Personal de Taquilla y Provisional). */
 .stc-rol-fields {
   gap: 12px clamp(12px, 2vw, 38px);
   border-top: none;
   padding-top: 0;
 }
 
+/* Fila oculta que conserva su espacio. */
 .stc-rol-fields-hidden > * {
   visibility: hidden;
 }
 
+/* Lista de opciones del reporte. */
 .stc-report-option-list {
   display: grid;
   justify-items: start;
@@ -15,6 +20,7 @@
   margin-top: 10px;
 }
 
+/* Anchos de las columnas de cada tabla. */
 .stc-table-descansos th:nth-child(1) {
   width: 10%;
 }
@@ -85,20 +91,24 @@
   width: 12%;
 }
 
+/* La tabla de Provisional ajusta sus columnas al contenido. */
 .stc-table-provisional {
   table-layout: auto;
 }
 
+/* Tablas angostas, centradas. */
 .stc-table-frame:has(.stc-table-narrow) {
   width: var(--stc-angosto);
   margin: 0 auto;
 }
 
+/* Recuadro de campos angosto, del ancho de la tabla. */
 .stc-campos-narrow {
   flex-wrap: nowrap;
   width: var(--stc-angosto);
 }
 
+/* Recuadro de campos con título. */
 .stc-campos-titulado {
   box-sizing: border-box;
   width: 100%;
@@ -116,6 +126,7 @@
   border: none;
 }
 
+/* Recuadro con varias filas de campos, una debajo de otra. */
 .stc-campos-stack {
   flex-direction: column;
   flex-wrap: nowrap;

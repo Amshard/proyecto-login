@@ -28,12 +28,18 @@ import {
     useCatalogoRows,
 } from './useCatalogo';
 
+/* Personal de Taquilla Provisional (por gaceta): alta, cambio y baja del personal provisional por el cierre de
+   las líneas 1 y 12. Los datos de la persona y de su lugar en el rol se muestran a partir del expediente. */
+
+// Valores del formulario; todos son texto mientras se capturan.
 type GacetaForm = Record<keyof PersonalGaceta, string>;
 
 const EMPTY_FORM: GacetaForm = { exp: '', permiso: 'L00', fecha: '' };
 
+// Medidas de las cajas pequeñas.
 const SMALL = { width: 60, wrap: 70 };
 
+// Expediente (la llave), Permiso, y los datos de la persona (solo lectura).
 const MAIN_FIELDS = [
     { ...expedienteField('exp'), isKey: true, accept: (v: string) => v !== '0' },
     codeField('permiso', 'Permiso', 4, { width: 57, wrap: 70 }),
@@ -43,10 +49,12 @@ const MAIN_FIELDS = [
     { ...dateField('ingreso', 'Ingreso'), readOnly: true },
 ];
 
+// Fecha de inicio, en la fila del rol.
 const FECHA = dateField('fecha', '');
 
 const POSICION_ROL = codeField('posicionRol', 'Posición en el ROL', 4, { width: 100, wrap: 104 });
 
+// Datos del lugar en el rol (solo lectura).
 const ROL_FIELDS = [
     { ...POSICION_ROL, wrapStyle: { ...POSICION_ROL.wrapStyle, textAlign: 'left' as const } },
     codeField('tramo', 'Tramo', 4, SMALL),
@@ -60,8 +68,10 @@ const ROL_FIELDS = [
     codeField('perm', 'Perm', 4, SMALL),
 ].map((f) => ({ ...f, readOnly: true }));
 
+// Solo la fecha (sin hora).
 const day = (value: unknown) => texto(value).slice(0, 10);
 
+// Datos de la persona y de su lugar en el rol, para mostrarlos en los campos.
 const lookedUp = (person: PersonalTaquilla | undefined, rol: RolTaquilla | undefined) => ({
     nombre: texto(person?.nombre),
     jub: texto(person?.prejubilacion),
@@ -79,8 +89,10 @@ const lookedUp = (person: PersonalTaquilla | undefined, rol: RolTaquilla | undef
     perm: texto(rol?.id_permanencia),
 });
 
+// Fecha en dd/mm/aaaa.
 const formatFecha = (value: unknown) => ddmmyyyy(day(value));
 
+// Columnas de la tabla.
 const COLUMNS: Column<PersonalGaceta>[] = [
     { header: 'Expediente', cell: (r) => r.exp },
     { header: 'Permiso', cell: (r) => r.permiso },
@@ -99,6 +111,7 @@ export default function PersonalProvisional() {
     });
     const { form, selected, keyChange, validate } = catalogoForm;
 
+    // La persona y el lugar del rol del expediente tecleado, y los valores que muestran los campos.
     const personOf = (exp: number) => personal.find((p) => p.id_expediente === exp);
     const exp = Number(form.exp);
     const rol = exp ? rolRows.find((r) => r.id_expediente === exp) : undefined;
@@ -116,6 +129,7 @@ export default function PersonalProvisional() {
     );
     const onFieldChange = keyChange(['exp'], (f) => rows.find((r) => String(r.exp) === f.exp));
 
+    // Solo se guarda si el expediente tiene lugar en el rol.
     const onSave = async () => {
         if (!validate()) return false;
         if (!rol) {
@@ -125,6 +139,7 @@ export default function PersonalProvisional() {
         return actions.onSave();
     };
 
+    // Botón "Califica Turnos=4 Líneas=4": actualiza la calificación del personal provisional en el servidor.
     const califica = async () => {
         if (!window.confirm('¿Actualiza calificaciónes a Personal Provisional?')) return;
         try {
@@ -135,9 +150,11 @@ export default function PersonalProvisional() {
         }
     };
 
+    // Permiso solo se puede cambiar con un registro seleccionado.
     const mainFields = MAIN_FIELDS.map((f) => (f.key === 'permiso' ? { ...f, readOnly: selected === null } : f));
     const onChange = (key: string, value: string) => onFieldChange(key as keyof GacetaForm, value);
 
+    // Columnas del PDF, con el nombre y la fecha de ingreso de cada persona.
     const pdfColumns: Column<PersonalGaceta>[] = [
         { header: 'Expediente', cell: (r) => r.exp },
         { header: 'Linea', cell: (r) => r.permiso },

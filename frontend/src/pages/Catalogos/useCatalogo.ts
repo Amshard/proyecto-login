@@ -2,14 +2,20 @@ import { useCallback, useEffect, useState, type CSSProperties, type Dispatch, ty
 import { apiErrorMessage, isNotFound, type Linea } from '../../api/catalogos';
 import type { ManualFieldConfig } from '../../components/ManualField';
 
-/** For a page unlinked from its SQL table: it starts empty, and Guardar, Modificar and Eliminar only change the page. */
+/* Funciones comunes de las páginas de catálogo: carga de registros, formulario, validaciones,
+   Guardar / Modificar / Eliminar y la creación de los campos. */
+
+/** Para una página desconectada de su tabla SQL: empieza vacía, y Guardar, Modificar y Eliminar solo cambian la página. */
 export const sinTabla = async <R>(): Promise<R[]> => [];
 export const soloEnPagina = { create: async () => {}, update: async () => {}, remove: async () => {} };
 
+/* Carga los registros de la tabla al abrir la página; devuelve los registros, la función para cambiarlos
+   y una recarga. Si la carga falla, la tabla se queda vacía. */
 export function useCatalogoRows<R>(load: () => Promise<R[]>) {
     const [rows, setRows] = useState<R[]>([]);
 
     useEffect(() => {
+        // Si la página se cierra antes de que llegue la respuesta, no se guarda.
         let active = true;
         load()
             .then((data) => {
@@ -26,38 +32,47 @@ export function useCatalogoRows<R>(load: () => Promise<R[]>) {
     return [rows, setRows, reload] as const;
 }
 
-/** Click handler for Actualizar: reruns every load, with one alert if any fails. */
+/** Acción del botón Actualizar: vuelve a hacer todas las cargas, con un solo aviso si alguna falla. */
 export const recarga = (...loads: (() => Promise<unknown>)[]) => () => {
     Promise.all(loads.map((load) => load())).catch((error: unknown) =>
         window.alert(apiErrorMessage(error, 'No se pudo actualizar la tabla.'))
     );
 };
 
+/* Opciones del formulario:
+   - required: campos obligatorios (por omisión, todos).
+   - noUpper: campos que no se pasan a mayúsculas.
+   - fields: los campos, para el nombre en los mensajes y para saber cuáles son llave (isKey).
+   - checks: validaciones extra; devuelven el mensaje de error, o undefined si está bien. */
 interface FormOptions<T> {
     required?: (keyof T)[];
     noUpper?: (keyof T)[];
-    /** Fields left empty when a row is selected, such as a password. */
+    /** Campos que se dejan vacíos al seleccionar un registro, como un password. */
     noFill?: (keyof T)[];
     fields?: { key: string; label: string; isKey?: boolean }[];
     checks?: Partial<Record<keyof T, (value: string, form: T) => string | undefined>>;
 }
 
+// Estado del formulario de un catálogo: valores, registro seleccionado, llenar, limpiar y validar.
 export function useCatalogoForm<T extends { [K in keyof T]: string }>(empty: T, options: FormOptions<T> = {}) {
     const [form, setForm] = useState<T>(empty);
     const [selected, setSelected] = useState<object | null>(null);
     const required = options.required ?? (Object.keys(empty) as (keyof T)[]);
 
+    // Pasa el texto a mayúsculas, salvo en los campos noUpper.
     const normalize = (field: keyof T, value: string) => (options.noUpper?.includes(field) ? value : value.toUpperCase());
 
     const updateField = (field: keyof T, value: string) => {
         setForm((prev) => ({ ...prev, [field]: normalize(field, value) }));
     };
 
+    // Limpiar: formulario vacío y sin registro seleccionado.
     const clear = () => {
         setForm(empty);
         setSelected(null);
     };
 
+    // Llena el formulario con un registro (al seleccionarlo en la tabla); las fechas con hora se dejan solo en fecha.
     const fill = (row: object) => {
         const values = row as Record<string, unknown>;
         const next = { ...empty };
@@ -71,9 +86,12 @@ export function useCatalogoForm<T extends { [K in keyof T]: string }>(empty: T, 
         setSelected(row);
     };
 
+    // Nombre del campo para los mensajes, y los campos que son llave.
     const label = (field: keyof T) => options.fields?.find((f) => f.key === field)?.label ?? String(field);
     const keyFields = (options.fields ?? []).filter((f) => f.isKey && f.key in empty).map((f) => f.key as keyof T);
 
+    /* Revisa que los campos obligatorios estén llenos y pasen sus validaciones; avisa del primer error.
+       Con onlyKeys solo revisa los campos llave (para Eliminar). */
     const validate = (onlyKeys = false) => {
         const optional = (Object.keys(form) as (keyof T)[]).filter((field) => !required.includes(field));
         const fields = onlyKeys ? keyFields : [...required, ...optional];
@@ -94,6 +112,8 @@ export function useCatalogoForm<T extends { [K in keyof T]: string }>(empty: T, 
         return true;
     };
 
+    /* Cambio en un campo llave: si los valores tecleados coinciden con un registro (find), lo muestra;
+       si no, quita la selección y conserva lo tecleado en los campos llave. patch cambia otros campos a la vez. */
     const keyChange =
         <R extends object>(keys: (keyof T)[], find: (next: T) => R | undefined) =>
         (field: keyof T, value: string, patch: Partial<T> = {}) => {
@@ -111,19 +131,27 @@ export function useCatalogoForm<T extends { [K in keyof T]: string }>(empty: T, 
     return { form, selected, setSelected, updateField, clear, fill, validate, keyChange };
 }
 
+// Lo que devuelve useCatalogoForm.
 type CatalogoForm<T> = ReturnType<typeof useCatalogoForm<T & { [K in keyof T]: string }>>;
 
+// Propiedades comunes para CatalogoLayout: cuenta de registros, Limpiar, si se está editando y las acciones.
 export const layoutProps = <A extends object>(
     rows: unknown[],
     { selected, clear }: { selected: object | null; clear: () => void },
     actions: A
 ) => ({ count: rows.length, onClear: clear, editing: selected !== null, ...actions });
 
+// Propiedades comunes para DataTable: al seleccionar un renglón se llena el formulario y queda marcado.
 export const tablaProps = <R extends object>({ fill, selected }: { fill: (row: object) => void; selected: object | null }) => ({
     onRowSelect: fill as (row: R) => void,
     activeRow: selected as R | null,
 });
 
+/* Cómo se guarda cada registro en el servidor:
+   - create, update y remove: alta, cambio y baja (sin update no hay Modificar).
+   - describe: cómo nombran los mensajes al registro.
+   - savedNote: nota extra en el mensaje de Guardar.
+   - confirmDelete: pedir confirmación antes de Eliminar (por omisión, sí). */
 interface Persistence<R> {
     create: (row: R) => Promise<void>;
     update?: (row: R) => Promise<void>;
@@ -133,6 +161,7 @@ interface Persistence<R> {
     confirmDelete?: boolean;
 }
 
+// Ejecuta la acción en el servidor; si falla, avisa y devuelve false.
 async function persisted(action: Promise<void>, failure: string) {
     try {
         await action;
@@ -143,10 +172,13 @@ async function persisted(action: Promise<void>, failure: string) {
     }
 }
 
+// Al eliminar, si el registro ya no existe en el servidor, se toma como eliminado.
 const ignoreNotFound = (error: unknown) => {
     if (!isNotFound(error)) throw error;
 };
 
+/* Acciones Guardar, Modificar y Eliminar de un catálogo: validan, envían al servidor, actualizan la tabla
+   en pantalla y avisan el resultado. toRow convierte el formulario en registro. */
 export function catalogoActions<R, T extends { [K in keyof T]: string }>(
     setRows: Dispatch<SetStateAction<R[]>>,
     { form, selected, setSelected, clear, fill, validate }: CatalogoForm<T>,
@@ -188,10 +220,13 @@ export function catalogoActions<R, T extends { [K in keyof T]: string }>(
     };
 }
 
+// Opciones de un campo de texto: largo máximo y ancho mínimo antes de pasar a otra línea.
 type FieldStyle = { maxLength?: number; wrap?: number };
 
+// Espacio que ocupan el borde y el relleno de la caja, además del texto.
 const INPUT_CHROME = 26;
 
+// Medidas de un campo: la caja mide hasta width (más su borde) y se encoge con la ventana.
 function fluidStyles(width: number, wrap: number, input: CSSProperties) {
     const inputWidth = width + INPUT_CHROME;
     return {
@@ -200,15 +235,20 @@ function fluidStyles(width: number, wrap: number, input: CSSProperties) {
     };
 }
 
+// Caracteres permitidos en los códigos de línea y estación.
 export const CODE_CHARS = '0123456789AB';
 
+// Texto de un valor ('' si es null o undefined).
 export const texto = (value: unknown) => (value == null ? '' : String(value));
 
+// Agrega propiedades extra a algunos campos, según su llave.
 export const conExtras = <F extends { key: string }>(fields: F[], extra: Record<string, object>) =>
     fields.map((field) => ({ ...field, ...extra[field.key] }));
 
+// Código de 2 dígitos con cero a la izquierda ('' si está vacío).
 export const padCode = (value: string) => (value ? value.padStart(2, '0') : '');
 
+// Separa los campos en líneas; un campo con breakAfter termina su línea.
 export const fieldLines = <F extends { breakAfter?: boolean }>(fields: F[]) =>
     fields.reduce<F[][]>((lines, field, i) => {
         if (i === 0 || fields[i - 1].breakAfter) lines.push([]);
@@ -216,17 +256,24 @@ export const fieldLines = <F extends { breakAfter?: boolean }>(fields: F[]) =>
         return lines;
     }, []);
 
+// Campo con su etiqueta a la izquierda; labelKey además lo marca como llave.
 export const labelLeft = <K extends string>(field: ManualFieldConfig<K>): ManualFieldConfig<K> => ({ ...field, labelLeft: true });
 export const labelKey = <K extends string>(field: ManualFieldConfig<K>): ManualFieldConfig<K> => ({ ...labelLeft(field), isKey: true });
 
+// Nombre de una línea: sus dos terminales separadas por un guion.
 export const lineaName = (linea: Linea | undefined) =>
     linea ? [linea.nombre_dirlin1, linea.nombre_dirlin2].filter(Boolean).join('-') : '';
 
+// Si lo tecleado es el inicio de algún código existente (o ese código sin su cero).
 export const isCodePrefix = (typed: string, codes: string[]) => {
     const value = typed.toUpperCase();
     return codes.some((code) => code.startsWith(value) || code === padCode(value));
 };
 
+/* Campo de código: caja centrada y en mayúsculas.
+   - width: ancho del texto; wrap: ancho mínimo antes de pasar a otra línea.
+   - numeric: teclado numérico; padTo: ceros a la izquierda; allowedChars: caracteres permitidos;
+     nonZero: no acepta cero. */
 export function codeField<T extends string>(
     key: T,
     label: string,
@@ -260,6 +307,7 @@ export function codeField<T extends string>(
     };
 }
 
+// Campo de texto en mayúsculas, del ancho dado.
 export function textField<T extends string>(
     key: T,
     label: string,
@@ -275,6 +323,7 @@ export function textField<T extends string>(
     };
 }
 
+// Campo de fecha (calendario).
 export function dateField<T extends string>(key: T, label: string): ManualFieldConfig<T> {
     return {
         id: `filtro-${key}`,
@@ -285,6 +334,7 @@ export function dateField<T extends string>(key: T, label: string): ManualFieldC
     };
 }
 
+// Campo de expediente: hasta 6 dígitos, centrado.
 export function expedienteField<T extends string>(key: T): ManualFieldConfig<T> {
     return {
         id: `filtro-${key}`,

@@ -1,6 +1,8 @@
 import { frecuenciaFeApi } from '../../../api/catalogos';
 import ParametroPage from './ParametroPage';
 
+/* Parámetro de calificación: Frecuencia de Faltante de Efectivo (4% de la calificación): puntos por número de faltantes. */
+
 export default function FrecuenciaFE() {
     return (
         <ParametroPage

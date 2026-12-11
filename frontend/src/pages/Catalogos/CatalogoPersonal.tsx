@@ -26,6 +26,10 @@ import {
     useCatalogoRows,
 } from './useCatalogo';
 
+/* Catálogo de Personal de Taquilla: alta, cambio y baja del personal. Al dar de alta un expediente se le
+   asigna un lugar libre del rol (Posición en el ROL). */
+
+// Valores del formulario; todos son texto mientras se capturan.
 type PersonalForm = Record<keyof PersonalTaquilla, string>;
 
 const EMPTY_FORM: PersonalForm = { id_expediente: '', nombre: '', fecha_ingreso: '', prejubilacion: '', sexo: '' };
@@ -33,6 +37,7 @@ const EMPTY_FORM: PersonalForm = { id_expediente: '', nombre: '', fecha_ingreso:
 const NOMBRE_RE = /^[A-ZÑ ]+$/i;
 const notZero = (v: string) => v !== '0';
 
+// Campos del personal; Expediente es la llave.
 const FIELDS = [
     { ...expedienteField('id_expediente'), isKey: true, accept: notZero },
     { ...textField('nombre', 'Nombre', 280, { maxLength: 50 }), accept: (v: string) => NOMBRE_RE.test(v) },
@@ -47,9 +52,11 @@ const FIELDS = [
     },
 ];
 
+// Avisos al asignar el lugar del rol.
 const ROL_MESSAGE = 'Debe asignar a un Rol disponible';
 const ROL_OCUPADO_MESSAGE = 'Esta Posición esta ocupada en el ROL Verifique';
 
+// Campos del lugar en el rol: solo Posición en el ROL se teclea, los demás se llenan solos.
 type RolKey = keyof RolTaquilla | '';
 
 const rolField = (key: RolKey, label: string, maxLength: number, width = 50) => ({
@@ -72,11 +79,13 @@ const ROL_FIELDS = [
     rolField('id_permanencia', 'Perm.', 1, 30),
 ];
 
+// Valores de los campos del rol para la posición tecleada.
 const rolForm = (numero: string, rol: RolTaquilla | undefined) => {
     const values: Partial<Record<RolKey, unknown>> = { ...rol, numero };
     return Object.fromEntries(ROL_FIELDS.map(({ key }) => [key, String(values[key] ?? '')])) as Record<RolKey, string>;
 };
 
+// Número con punto de miles (1.234).
 const withDots = (n: number) => String(n).replace(/\B(?=(\d{3})+$)/g, '.');
 
 const COLUMNS: Column<PersonalTaquilla>[] = [
@@ -87,10 +96,13 @@ const COLUMNS: Column<PersonalTaquilla>[] = [
     { header: 'Genero', cell: (r) => r.sexo },
 ];
 
+// Encabezados distintos en el PDF.
 const PDF_HEADERS: Record<string, string> = { 'Fecha de Ingreso': 'Fecha Ingreso', Prejubilación: 'Pre-Jub', FoM: 'Genero' };
 
+// Orden alfabético por nombre.
 const byNombre = (a: PersonalTaquilla, b: PersonalTaquilla) => (a.nombre ?? '').localeCompare(b.nombre ?? '', 'es');
 
+// Opciones del reporte: subtítulo y qué registros lleva en qué orden.
 const REPORTS: Record<string, { subtitle: string; rows: (rows: PersonalTaquilla[]) => PersonalTaquilla[] }> = {
     'Por Expediente': {
         subtitle: 'Clasificado por Expediente',
@@ -104,16 +116,20 @@ const REPORTS: Record<string, { subtitle: string; rows: (rows: PersonalTaquilla[
 };
 const REPORT_OPTIONS = Object.keys(REPORTS);
 
+// Pone el cursor en un campo, después de que la pantalla se actualice.
 const focusField = (id: string) => setTimeout(() => document.getElementById(id)?.focus());
 
 export default function CatalogoPersonal() {
+    // Personal, rol de taquilla y personal provisional (sin cto).
     const [rows, setRows] = useCatalogoRows(getPersonalTaquilla);
     const [rolRows, setRolRows] = useCatalogoRows(getRolTaquilla);
     const [sinCtoRows] = useCatalogoRows(getSinCto);
+    // Posición del rol tecleada, si se muestra la fila del rol y la opción de reporte elegida.
     const [numero, setNumero] = useState('');
     const [showRol, setShowRol] = useState(false);
     const [reportOption, setReportOption] = useState(REPORT_OPTIONS[0]);
 
+    // La fecha de ingreso va de la más antigua registrada a hoy.
     const maxDate = isoDate();
     const minDate = rows.reduce<string | undefined>((oldest, r) => {
         const fecha = String(r.fecha_ingreso ?? '').slice(0, 10);
@@ -121,6 +137,7 @@ export default function CatalogoPersonal() {
     }, undefined);
 
     const catalogoForm = useCatalogoForm(EMPTY_FORM, {
+        // Para buscar basta el Expediente; al dar de alta todo es obligatorio.
         required: showRol ? ['id_expediente', 'nombre', 'fecha_ingreso', 'prejubilacion', 'sexo'] : ['id_expediente'],
         noUpper: ['fecha_ingreso'],
         fields: FIELDS,
@@ -135,10 +152,12 @@ export default function CatalogoPersonal() {
     });
     const { form, selected, clear, keyChange, validate } = catalogoForm;
 
+    // El lugar del rol de la posición tecleada, y cómo cambiar lugares en pantalla.
     const rol = rolRows.find((r) => String(r.numero) === numero);
     const patchRol = (match: (r: RolTaquilla) => boolean, changes: Partial<RolTaquilla>) =>
         setRolRows((prev) => prev.map((r) => (match(r) ? { ...r, ...changes } : r)));
 
+    // Al eliminar a una persona, su lugar del rol queda libre (expediente 0).
     const actions = catalogoActions(setRows, catalogoForm, (f) => ({
         id_expediente: Number(f.id_expediente),
         nombre: f.nombre || null,
@@ -153,11 +172,13 @@ export default function CatalogoPersonal() {
             patchRol((r) => r.id_expediente === row.id_expediente, { id_expediente: 0, faltas: 0, calificacion: '0.00' });
         },
     });
+    // Enter en Expediente: si no existe, ofrece darlo de alta.
     const onExpedienteEnter = (value: string) => {
         if (!value) return window.alert('El campo Expediente está vacío.');
         if (Number(value) < 1) return window.alert('El campo Expediente debe ser un número mayor a 0.');
         if (!rows.some((r) => String(r.id_expediente) === value)) void onSave();
     };
+    // Campos con el rango de fechas y la acción de Enter.
     const fields = FIELDS.map((f) => {
         if (f.key === 'fecha_ingreso') return { ...f, minDate, maxDate };
         if (f.key === 'id_expediente') return { ...f, onEnter: onExpedienteEnter };
@@ -166,11 +187,14 @@ export default function CatalogoPersonal() {
 
     const onFieldChange = keyChange(['id_expediente'], (f) => rows.find((r) => String(r.id_expediente) === f.id_expediente));
 
+    // Oculta la fila del rol y borra la posición.
     const hideRol = () => {
         setNumero('');
         setShowRol(false);
     };
 
+    /* Guardar en dos pasos: primero pregunta si se agrega el expediente y muestra la fila del rol;
+       después revisa que la posición esté libre, guarda y ocupa ese lugar. */
     const onSave = async () => {
         if (!validate()) return false;
         if (!showRol) {
@@ -192,16 +216,19 @@ export default function CatalogoPersonal() {
         return true;
     };
 
+    // Personal ordenado por expediente.
     const displayedRows = useMemo(
         () => [...rows].sort((a, b) => Number(a.id_expediente) - Number(b.id_expediente)),
         [rows]
     );
 
+    // Agrega la columna Reg con el número de renglón.
     const tableColumns = useMemo<Column<PersonalTaquilla>[]>(() => {
         const regOf = new Map(displayedRows.map((row, i) => [row, i + 1]));
         return [{ header: 'Reg', cell: (r) => regOf.get(r), center: true }, ...COLUMNS];
     }, [displayedRows]);
 
+    // PDF de la opción elegida, con número de renglón y si es personal provisional.
     const report = REPORTS[reportOption];
     const pdfRows = report.rows(displayedRows);
     const repOf = new Map(pdfRows.map((row, i) => [row, withDots(i + 1)]));

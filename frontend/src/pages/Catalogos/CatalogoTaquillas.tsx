@@ -33,6 +33,10 @@ import {
     useCatalogoRows,
 } from './useCatalogo';
 
+/* Catálogo de Taquillas y sus Turnos: alta, cambio y baja de las taquillas de cada estación y sus turnos.
+   El código de taquilla se forma con la línea, la estación y un dígito (p. ej. 01 + 05 + 2 = 01052). */
+
+// Valores del formulario; todos son texto mientras se capturan.
 type TaquillaForm = Record<
     'id_taquilla' | 'turno' | 'dirdelinea' | 'extension_tel' | 'id_linea' | 'id_estacion',
     string
@@ -47,9 +51,12 @@ const EMPTY_FORM: TaquillaForm = {
     id_estacion: '',
 };
 
+// La llave es línea, estación, taquilla y turno; todo es obligatorio excepto la extensión.
 const KEY_FIELDS: (keyof TaquillaForm)[] = ['id_linea', 'id_estacion', 'id_taquilla', 'turno'];
 const REQUIRED = (Object.keys(EMPTY_FORM) as (keyof TaquillaForm)[]).filter((key) => key !== 'extension_tel');
 
+/* Campos: Línea y Estación con su nombre al lado (una línea cada una); abajo Taquilla, Turno,
+   Dirección y Extensión. */
 const FIELDS = [
     labelKey(codeField('id_linea', 'Línea', 2, { padTo: 2, allowedChars: CODE_CHARS })),
     { ...textField('nombre_linea', 'ㅤ', 280), readOnly: true, breakAfter: true },
@@ -61,15 +68,18 @@ const FIELDS = [
     labelLeft(textField('extension_tel', 'ExTel', 150, { maxLength: 50, wrap: 130 })),
 ];
 
+// Código completo de la taquilla: línea + estación + el último dígito tecleado.
 const taquillaCode = (linea: string, estacion: string, digit: string) =>
     padCode(linea) + padCode(estacion) + digit.slice(-1);
 
+// Nombre de la terminal hacia donde va una dirección de la línea ('' si no corresponde).
 const direccionName = (linea: Linea | undefined, dir: number) => {
     if (linea && dir === linea.dirdelinea1) return linea.nombre_dirlin1;
     if (linea && dir === linea.dirdelinea2) return linea.nombre_dirlin2;
     return '';
 };
 
+// Convierte el formulario en el registro que se envía al servidor.
 const formToTaquilla = (form: TaquillaForm, previous?: Taquilla): Taquilla => ({
     ...previous,
     ...form,
@@ -80,11 +90,14 @@ const formToTaquilla = (form: TaquillaForm, previous?: Taquilla): Taquilla => ({
     extension_tel: form.extension_tel || null,
 });
 
+// Opciones a partir de una lista de códigos, sin repetir y en orden.
 const codeOptions = (codes: string[]) =>
     [...new Set(codes)].sort((a, b) => Number(a) - Number(b)).map((value) => ({ value, label: '' }));
 
+// Cuántas taquillas distintas hay (cada una puede tener varios turnos).
 const countTaquillas = (rows: Taquilla[]) => new Set(rows.map((r) => r.id_taquilla)).size;
 
+// PDF del botón "Reporte Taquillas en Operacion".
 const OPERACION_PDF = {
     title: 'CATÁLOGO DE TAQUILLAS EN OPERACIÓN (ULTIMO ROL)',
     footerTitle: 'RptCatTaquillas',
@@ -97,12 +110,14 @@ const OPERACION_PDF = {
     showCount: false,
 };
 
+// Espacios entre las partes de los títulos del PDF.
 const HEADING_GAP = ' '.repeat(5);
 const DIRECCION_GAP = ' '.repeat(10);
 const COUNT_GAP = ' '.repeat(4);
 const heading = (...parts: string[]) => parts.filter(Boolean).join(HEADING_GAP);
 const porTaquilla = (r: Taquilla) => r.id_taquilla;
 
+// Datos fijos del PDF principal, agrupado por línea y estación.
 const REPORT_PDF = {
     title: 'CATÁLOGO DE TAQUILLAS Y TURNOS',
     footerTitle: 'RptCatTaquillas',
@@ -133,6 +148,7 @@ export default function CatalogoTaquillas() {
         savedNote: (r) => (r.extension_tel?.trim() ? undefined : 'Taquilla guardada sin extensión, posteriormente podrá asignarla.'),
     });
 
+    // Lo tecleado, ya con sus ceros, y los nombres de la línea y estación elegidas.
     const idLinea = padCode(form.id_linea);
     const idEstacion = padCode(form.id_estacion);
     const prefix = idLinea && idEstacion ? idLinea + idEstacion : '';
@@ -141,6 +157,8 @@ export default function CatalogoTaquillas() {
     const nombreEstacion =
         estaciones.find((e) => e.id_linea === idLinea && e.id_estacion === idEstacion)?.nombre_estacion ?? '';
 
+    /* Columnas de la tabla y PDF agrupado por línea (cada línea en su página) y por estación, con sus totales.
+       El PDF omite la línea 00. */
     const { columns, pdf } = useMemo(() => {
         const porId = new Map(lineas.map((l) => [l.id_linea, l]));
         const nombresEstacion = new Map(estaciones.map((e) => [`${e.id_linea}|${e.id_estacion}`, e.nombre_estacion]));
@@ -192,6 +210,8 @@ export default function CatalogoTaquillas() {
         };
     }, [lineas, estaciones, rows]);
 
+    /* Opciones de los campos según lo ya tecleado: estaciones de la línea, taquillas de la estación y
+       turnos de la taquilla. */
     const fields = useMemo(() => {
         const lineaOptions = lineas.map((l) => ({ value: l.id_linea, label: lineaName(l) }));
         const estacionOptions = estaciones
@@ -212,17 +232,20 @@ export default function CatalogoTaquillas() {
         return conExtras(FIELDS, extra);
     }, [lineas, estaciones, rows, idLinea, prefix, idTaquilla]);
 
+    // Con taquilla y turno tecleados, si existen se muestra el registro.
     const taquillaChange = keyChange(KEY_FIELDS, (f) =>
         f.id_taquilla && f.turno
             ? rows.find((r) => r.id_taquilla === taquillaCode(f.id_linea, f.id_estacion, f.id_taquilla) && r.turno === f.turno)
             : undefined
     );
 
+    // Al cambiar de línea se borra la estación tecleada.
     const onFieldChange = (key: string, value: string) => {
         const lineaChanged = key === 'id_linea' && padCode(value.toUpperCase()) !== idLinea;
         taquillaChange(key as keyof TaquillaForm, value, lineaChanged ? { id_estacion: '' } : undefined);
     };
 
+    // Valores que muestran los campos: la taquilla con solo su último dígito, y los nombres.
     const fieldsForm = {
         ...form,
         id_taquilla: form.id_taquilla.slice(-1),

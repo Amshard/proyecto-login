@@ -1,7 +1,8 @@
 export const isoDate = (date: Date = new Date()) =>
     [date.getFullYear(), date.getMonth() + 1, date.getDate()].map((n) => String(n).padStart(2, '0')).join('-');
 
-export const ddmmyyyy = (iso: string) => iso.split('-').reverse().join('/');
+/** dd/mm/yyyy from an ISO date; a time after the date is left out. */
+export const ddmmyyyy = (iso: string) => iso.slice(0, 10).split('-').reverse().join('/');
 
 export const MESES = ['ENERO', 'FEBRERO', 'MARZO', 'ABRIL', 'MAYO', 'JUNIO', 'JULIO', 'AGOSTO', 'SEPTIEMBRE', 'OCTUBRE', 'NOVIEMBRE', 'DICIEMBRE'];
 

@@ -1,6 +1,8 @@
 import { faltanteEfectivoApi } from '../../../api/catalogos';
 import ParametroPage, { type Rango } from './ParametroPage';
 
+/* Parámetro de calificación: Faltante de Efectivo en $ (6% de la calificación): puntos por rango de monto faltante. */
+
 const RANGO: Rango = {
     inicial: { key: 'monto_inicial', label: 'De $', pdfLabel: 'Inicial' },
     final: { key: 'monto_final', label: 'A $', pdfLabel: 'Final' },

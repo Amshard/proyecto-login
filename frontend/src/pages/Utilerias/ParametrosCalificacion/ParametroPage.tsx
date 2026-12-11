@@ -13,6 +13,9 @@ import {
 } from '../../Catalogos/useCatalogo';
 import '../Utilerias.css';
 
+/* Página común de los Parámetros para Calificación: cada catálogo da una clave (faltas, retardos, años...),
+   opcionalmente un rango de montos, y los puntos que le corresponden. */
+
 type ParametroForm = Record<string, string>;
 type Check = (value: string, form: ParametroForm) => string | undefined;
 
@@ -25,23 +28,29 @@ const conDecimales = (value: number, decimales: number) => {
     return Number(texto) === value ? texto : String(value);
 };
 
+// Columna centrada; sin cell, queda vacía (para las columnas que solo lleva el PDF).
 const centrada = (header: string, cell: Column<Parametro>['cell'] = () => ''): Column<Parametro> => ({ header, cell, center: true });
 
+// Convierte el formulario en el registro que se envía al servidor (todos los valores son números).
 const formToRow = (form: ParametroForm) =>
     Object.fromEntries(Object.entries(form).map(([key, value]) => [key, Number(value)])) as Parametro;
 
+// Un campo de monto: su llave en el registro, su etiqueta y, si cambia, su encabezado en el PDF.
 interface Monto {
     key: string;
     label: string;
     pdfLabel?: string;
 }
 
+// Rango de montos (inicial y final) y el texto que va entre los dos en el PDF.
 export interface Rango {
     inicial: Monto;
     final: Monto;
     pdfSeparador?: string;
 }
 
+/* Opciones de cada catálogo. claveHeaders y pdfTableTitles se usan cuando hay más de una tabla;
+   pdfColumnaVacia agrega al PDF una columna final con ese encabezado y sin datos. */
 interface ParametroPageProps {
     api: ParametroApi;
     tabLabel: string;
@@ -79,6 +88,7 @@ export default function ParametroPage({
     puntosEnteros = false,
     nota,
 }: ParametroPageProps) {
+    // Campos: la clave (llave del registro), los montos si hay rango, y los puntos.
     const montos = rango ? [rango.inicial, rango.final] : [];
     const fields = [
         { ...codeField('clave', claveLabel, claveDigitos ? 1 : 2, { width: 30, numeric: true, allowedChars: claveDigitos }), isKey: true },
@@ -87,6 +97,7 @@ export default function ParametroPage({
     ].map(labelLeft);
     const empty: ParametroForm = Object.fromEntries(fields.map((f) => [f.key, '']));
 
+    // Validaciones: todo debe ser número y el monto final no puede ser menor que el inicial.
     const checks: Record<string, Check> = { puntos: esNumero('Puntos') };
     if (rango) {
         const { inicial, final } = rango;
@@ -96,6 +107,7 @@ export default function ParametroPage({
             (Number(v) < Number(form[inicial.key]) ? `El campo ${final.label} no puede ser menor que ${inicial.label}.` : undefined);
     }
 
+    // Columnas de una tabla; las del PDF usan los encabezados del PDF y agregan las columnas vacías.
     const columnas = (clave: string, pdf = false): Column<Parametro>[] => {
         const monto = (m: Monto) => centrada((pdf && m.pdfLabel) || m.label, (r) => conDecimales(r[m.key], 2));
         const vacia = (header?: string) => (pdf && header ? [centrada(header)] : []);
@@ -112,6 +124,7 @@ export default function ParametroPage({
     const { form, selected, validate, keyChange } = catalogoForm;
     const actions = catalogoActions(setRows, catalogoForm, formToRow, api);
 
+    // Al Modificar con rango, el monto inicial y el final no pueden ser iguales.
     const onModify = async () => {
         if (rango && selected) {
             if (!validate()) return;
@@ -124,8 +137,10 @@ export default function ParametroPage({
         await actions.onModify?.();
     };
 
+    // Al teclear una clave existente se muestra en el formulario.
     const onFieldChange = keyChange(['clave'], (f) => (f.clave === '' ? undefined : rows.find((r) => r.clave === Number(f.clave))));
 
+    // Con varias tablas, el PDF repite los registros en cada una, con su propio título.
     const titles = [tableTitle].flat();
     const pdfTitles = pdfTableTitles ?? titles;
     const pdfRows =

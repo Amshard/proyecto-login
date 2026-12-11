@@ -1,6 +1,8 @@
 import { antiguedadStcApi } from '../../../api/catalogos';
 import ParametroPage from './ParametroPage';
 
+/* Parámetro de calificación: Antigüedad en el STC (15% de la calificación): puntos por años cumplidos. */
+
 export default function AntiguedadSTC() {
     return (
         <ParametroPage

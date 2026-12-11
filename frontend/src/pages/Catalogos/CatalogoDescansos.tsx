@@ -4,6 +4,10 @@ import DataTable, { type Column } from '../../components/DataTable';
 import { CamposOutline } from './CatalogoCampos';
 import { catalogoActions, codeField, layoutProps, tablaProps, textField, useCatalogoForm, useCatalogoRows } from './useCatalogo';
 
+/* Catálogo de Descansos: los pares de días de descanso. La clave son dos dígitos (1 = lunes ... 7 = domingo),
+   y el segundo día debe ser el siguiente del primero; 00 es sin descanso. Los nombres se llenan solos. */
+
+// Valores del formulario; todos son texto mientras se capturan.
 type DescansoForm = Record<keyof Descanso, string>;
 
 const EMPTY_FORM: DescansoForm = { id_descansos: '', iniciales: '', descanso1: '', descanso2: '' };
@@ -19,6 +23,7 @@ const FIELDS = [
     { ...textField('descanso2', 'Descanso 2', 150, { maxLength: 10 }), readOnly: true },
 ];
 
+// Clave válida: 00, o dos días consecutivos (de domingo sigue lunes: 71).
 const isValidClave = (clave: string) => {
     if (clave === '00') return true;
     const [first, second] = [...clave].map(Number);
@@ -27,6 +32,7 @@ const isValidClave = (clave: string) => {
 
 const DAYS = ['', 'LUNES', 'MARTES', 'MIERCOLES', 'JUEVES', 'VIERNES', 'SABADO', 'DOMINGO'];
 
+// Iniciales y nombres de los dos días de una clave.
 const claveDays = (clave: string) => {
     const [descanso1 = '', descanso2 = ''] = [...clave].map((d) => DAYS[Number(d)] ?? '');
     return { iniciales: descanso1.charAt(0) + descanso2.charAt(0), descanso1, descanso2 };
@@ -43,10 +49,12 @@ export default function CatalogoDescansos() {
     const [rows, setRows] = useCatalogoRows(getDescansos);
     const catalogoForm = useCatalogoForm(EMPTY_FORM, { fields: FIELDS });
     const { form, selected, keyChange, updateField } = catalogoForm;
+    // Los descansos no se modifican, solo se dan de alta o de baja.
     const actions = catalogoActions(setRows, catalogoForm, (f) => ({ ...f }), {
         create: createDescanso,
         remove: (r) => deleteDescanso(r.id_descansos),
     });
+    // Antes de Guardar revisa que la clave sea válida.
     const onSave = async () => {
         if (form.id_descansos.trim() !== '' && !isValidClave(form.id_descansos)) {
             window.alert('La clave del segundo descanso debe de ser consecutivo');
@@ -55,6 +63,7 @@ export default function CatalogoDescansos() {
         return actions.onSave();
     };
     const onKeyChange = keyChange(['id_descansos'], (f) => rows.find((r) => String(r.id_descansos) === f.id_descansos));
+    // Al teclear una clave nueva se llenan sus días.
     const onFieldChange = (field: keyof DescansoForm, value: string) => {
         onKeyChange(field, value);
         if (field !== 'id_descansos' || rows.some((r) => String(r.id_descansos) === value)) return;

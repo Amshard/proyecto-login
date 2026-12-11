@@ -16,16 +16,12 @@ import {
 } from '../Catalogos/useCatalogo';
 import './Utilerias.css';
 
+/* Catálogo de Usuarios: alta, cambio y baja de los usuarios que entran al sistema. */
+
+// Valores del formulario; todos son texto mientras se capturan.
 type UsuarioForm = Record<'id_usuario' | 'nombre' | 'password' | 'estatus' | 'tipo_usuario' | 'descri_usuario', string>;
 
-const EMPTY_FORM: UsuarioForm = {
-    id_usuario: '',
-    nombre: '',
-    password: '',
-    estatus: '',
-    tipo_usuario: '',
-    descri_usuario: '',
-};
+const EMPTY_FORM: UsuarioForm = { id_usuario: '', nombre: '', password: '', estatus: '', tipo_usuario: '', descri_usuario: '' };
 
 const ESTATUS = [
     { value: 'A', label: 'ACTIVO' },
@@ -38,8 +34,10 @@ const TIPOS = [
     { value: '3', label: 'ADMINISTRADOR' },
 ];
 
+// Descripción del tipo de usuario a partir de su número ('' si no existe).
 const nombreTipo = (tipo: string) => TIPOS.find((t) => t.value === tipo)?.label ?? '';
 
+// Password y Nombre se ajustan abajo, por eso se crean aparte.
 const password = textField('password', 'Password', 150, { maxLength: 15 });
 const nombre = textField('nombre', 'Nombre', 460, { maxLength: 60 });
 
@@ -60,6 +58,8 @@ const COLUMNS: Column<Usuario>[] = [
     { header: 'Descripcion', cell: (r) => r.descri_usuario },
 ];
 
+/* Convierte el formulario en el registro que se envía al servidor. La fecha de alta es la de hoy al crearlo o
+   al reactivarlo; la de baja, la de hoy al darlo de baja; el Password solo se envía si se tecleó. */
 const formToUsuario = (form: UsuarioForm, previous?: Usuario): Usuario => {
     const hoy = isoDate();
     const cambiaEstatus = form.estatus !== previous?.estatus;
@@ -78,6 +78,7 @@ const formToUsuario = (form: UsuarioForm, previous?: Usuario): Usuario => {
 
 export default function Usuarios() {
     const [rows, setRows] = useCatalogoRows(getUsuarios);
+    // Todos los campos son obligatorios excepto Password, que no se muestra al seleccionar un usuario.
     const catalogoForm = useCatalogoForm(EMPTY_FORM, {
         required: ['id_usuario', 'nombre', 'estatus', 'tipo_usuario', 'descri_usuario'],
         noUpper: ['password'],
@@ -93,6 +94,7 @@ export default function Usuarios() {
         savedNote: () => 'El usuario deberá cambiar su password al iniciar sesión.',
     });
 
+    // Al dar de alta un usuario el Password sí es obligatorio.
     const onSave = async () => {
         if (!form.password.trim()) {
             window.alert('El campo Password está vacío.');
@@ -101,12 +103,14 @@ export default function Usuarios() {
         return actions.onSave();
     };
 
+    // Al teclear un Usuario existente se muestra en el formulario; el Tipo de Usuario llena la Descripcion.
     const onKeyChange = keyChange(['id_usuario'], (f) => rows.find((r) => r.id_usuario === f.id_usuario));
     const usuarioChange = (field: keyof UsuarioForm, value: string) => {
         onKeyChange(field, value);
         if (field === 'tipo_usuario') updateField('descri_usuario', nombreTipo(value));
     };
 
+    // Registro: el número de renglón de cada usuario en la lista.
     const tableColumns = useMemo<Column<Usuario>[]>(() => {
         const regOf = new Map(rows.map((row, i) => [row, i + 1]));
         return [{ header: 'Registro', cell: (r) => regOf.get(r), center: true }, ...COLUMNS];
