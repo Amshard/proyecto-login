@@ -180,7 +180,7 @@ export default function CatalogoTaquillas() {
         const reportColumns: Column<Taquilla>[] = [
             { header: 'Taquilla', cell: (r) => r.id_taquilla, repeatKey: porTaquilla, indent: 28 },
             { header: 'Turno', cell: (r) => r.turno, center: true },
-            { header: 'Ext_Tel', cell: (r) => r.extension_tel },
+            { header: 'ExtTel', cell: (r) => r.extension_tel },
             {
                 header: 'Dirección de Línea',
                 cell: (r) => {
@@ -204,7 +204,7 @@ export default function CatalogoTaquillas() {
                     header: 'Dirección',
                     cell: (r) => direccionName(porId.get(r.id_linea), r.dirdelinea) || 'SIN DIRECCION DE LINEA',
                 },
-                { header: 'Ext_Tel', cell: (r) => r.extension_tel },
+                { header: 'ExTel', cell: (r) => r.extension_tel },
             ] as Column<Taquilla>[],
             pdf: { ...REPORT_PDF, columns: reportColumns, sections, rows: rows.filter((r) => r.id_linea !== '00') },
         };

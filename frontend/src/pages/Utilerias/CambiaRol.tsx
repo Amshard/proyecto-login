@@ -87,7 +87,12 @@ export default function CambiaRol() {
         fields: FIELDS,
         checks: {
             fecha_ini: (v) => (v === isoDate() ? 'El campo Del no puede ser la fecha de hoy.' : undefined),
-            fecha_fin: (v, f) => (f.fecha_ini && v < f.fecha_ini ? 'El campo Al no puede ser anterior al campo Del.' : undefined),
+            fecha_fin: (v, f) =>
+                v === isoDate()
+                    ? 'El campo Al no puede ser la fecha de hoy.'
+                    : f.fecha_ini && v < f.fecha_ini
+                      ? 'El campo Al no puede ser anterior al campo Del.'
+                      : undefined,
         },
     });
     const { form, selected, keyChange, updateField } = catalogoForm;

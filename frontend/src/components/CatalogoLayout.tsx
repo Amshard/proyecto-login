@@ -113,7 +113,13 @@ export default function CatalogoLayout<R>({
                             {editing ? (
                                 <>
                                     {onModify && (
-                                        <button type="button" className="stc-btn stc-exit-btn" onClick={onModify}>
+                                        <button
+                                            type="button"
+                                            className="stc-btn stc-exit-btn"
+                                            data-enter-guarda
+                                            // Modificar siempre pregunta antes, con el botón o con Enter.
+                                            onClick={() => window.confirm('¿Desea modificar el registro?') && onModify()}
+                                        >
                                             Modificar
                                         </button>
                                     )}
@@ -125,7 +131,7 @@ export default function CatalogoLayout<R>({
                                 </>
                             ) : (
                                 onSave && (
-                                    <button type="button" className="stc-btn stc-exit-btn" onClick={onSave}>
+                                    <button type="button" className="stc-btn stc-exit-btn" data-enter-guarda onClick={onSave}>
                                         Guardar
                                     </button>
                                 )
@@ -195,7 +201,12 @@ export default function CatalogoLayout<R>({
                                 </div>
                             )}
 
-                            {isCatalogo && fields}
+                            {/* Grupo de cajas para Enter: en la última, Enter pulsa Guardar o Modificar (enterSiguiente.ts). */}
+                            {isCatalogo && fields && (
+                                <div data-enter-grupo style={{ display: 'contents' }}>
+                                    {fields}
+                                </div>
+                            )}
 
                             <div className="stc-changepw-body stc-tab-panel">
                                 {isCatalogo ? (

@@ -225,7 +225,7 @@ export default function CatalogoPersonal() {
     // Agrega la columna Reg con el número de renglón.
     const tableColumns = useMemo<Column<PersonalTaquilla>[]>(() => {
         const regOf = new Map(displayedRows.map((row, i) => [row, i + 1]));
-        return [{ header: 'Reg', cell: (r) => regOf.get(r), center: true }, ...COLUMNS];
+        return [{ header: 'Registro', cell: (r) => regOf.get(r), center: true }, ...COLUMNS];
     }, [displayedRows]);
 
     // PDF de la opción elegida, con número de renglón y si es personal provisional.
