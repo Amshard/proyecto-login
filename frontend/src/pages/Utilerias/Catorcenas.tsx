@@ -28,7 +28,8 @@ const DESCRIPCIONES = ['1ERA. DE', '2DA. DE', '3ERA. DE'];
 const DIAS_SEMANA = ['D', 'L', 'M', 'M', 'J', 'V', 'S'];
 const SEMANA = ['L', 'M', 'M', 'J', 'V', 'S', 'D'];
 const DIAS = 14;
-const MAX_CATORCENA = 26;
+// Algunos años llevan una catorcena 27 (como 2019).
+const MAX_CATORCENA = 27;
 
 const lista = (values: string[]) => values.map((value) => ({ value, label: '' }));
 
@@ -204,7 +205,15 @@ export default function Catorcenas() {
         const next = { ...form, [field]: value };
         if (next.anio.length !== 4 || !next.id_catorcena || buscar(next.anio, next.id_catorcena.padStart(2, '0'))) return;
         const previa = anterior(Number(next.anio), Number(next.id_catorcena));
-        if (previa) ponFechas(masDias(previa.fecha_fin, 1));
+        if (!previa) return;
+        const del = masDias(previa.fecha_fin, 1);
+        ponFechas(del);
+        /* Mes y Descripción se proponen (se pueden cambiar): el Mes es el del día 9 de la catorcena y la
+           Descripción es su orden entre las catorcenas de ese Mes en el año (1ERA., 2DA. o 3ERA.). */
+        const mes = MESES[aFecha(masDias(del, 8)).getMonth()];
+        const delMes = rows.filter((r) => String(r.anio) === next.anio && r.mes.trim() === mes && r.fecha_ini.slice(0, 10) < del).length;
+        updateField('mes', mes);
+        updateField('descrip123', DESCRIPCIONES[Math.min(delMes, DESCRIPCIONES.length - 1)]);
     };
 
     // El calendario de Del abre en el Mes elegido y solo permite fechas de su rango.

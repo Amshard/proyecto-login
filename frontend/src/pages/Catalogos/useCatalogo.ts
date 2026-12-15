@@ -57,6 +57,8 @@ interface FormOptions<T> {
 export function useCatalogoForm<T extends { [K in keyof T]: string }>(empty: T, options: FormOptions<T> = {}) {
     const [form, setForm] = useState<T>(empty);
     const [selected, setSelected] = useState<object | null>(null);
+    // Valores del formulario al seleccionar el registro, para saber si se cambió algo.
+    const [original, setOriginal] = useState<T | null>(null);
     const required = options.required ?? (Object.keys(empty) as (keyof T)[]);
 
     // Pasa el texto a mayúsculas, salvo en los campos noUpper.
@@ -70,6 +72,7 @@ export function useCatalogoForm<T extends { [K in keyof T]: string }>(empty: T, 
     const clear = () => {
         setForm(empty);
         setSelected(null);
+        setOriginal(null);
     };
 
     // Llena el formulario con un registro (al seleccionarlo en la tabla); las fechas con hora se dejan solo en fecha.
@@ -84,7 +87,15 @@ export function useCatalogoForm<T extends { [K in keyof T]: string }>(empty: T, 
         }
         setForm(next);
         setSelected(row);
+        setOriginal(next);
     };
+
+    // Si el formulario sigue igual que al seleccionar el registro (sin contar espacios al inicio o al final).
+    const sinCambios = () =>
+        original !== null && (Object.keys(empty) as (keyof T)[]).every((key) => form[key].trim() === original[key].trim());
+
+    // Después de Modificar, lo que quedó en el formulario es el nuevo punto de comparación.
+    const fijaOriginal = () => setOriginal(form);
 
     // Nombre del campo para los mensajes, y los campos que son llave.
     const label = (field: keyof T) => options.fields?.find((f) => f.key === field)?.label ?? String(field);
@@ -128,7 +139,7 @@ export function useCatalogoForm<T extends { [K in keyof T]: string }>(empty: T, 
             for (const key of keys) updateField(key, next[key]);
         };
 
-    return { form, selected, setSelected, updateField, clear, fill, validate, keyChange };
+    return { form, selected, setSelected, updateField, clear, fill, validate, keyChange, sinCambios, fijaOriginal };
 }
 
 // Lo que devuelve useCatalogoForm.
@@ -181,7 +192,7 @@ const ignoreNotFound = (error: unknown) => {
    en pantalla y avisan el resultado. toRow convierte el formulario en registro. */
 export function catalogoActions<R, T extends { [K in keyof T]: string }>(
     setRows: Dispatch<SetStateAction<R[]>>,
-    { form, selected, setSelected, clear, fill, validate }: CatalogoForm<T>,
+    { form, selected, setSelected, clear, fill, validate, sinCambios, fijaOriginal }: CatalogoForm<T>,
     toRow: (form: T, previous?: R) => R,
     { create, update, remove, describe, savedNote, confirmDelete = true }: Persistence<R>
 ) {
@@ -197,11 +208,18 @@ export function catalogoActions<R, T extends { [K in keyof T]: string }>(
             return true;
         },
         onModify: update && (async () => {
-            if (!selected || !validate()) return;
+            if (!selected) return;
+            // Sin cambios no hay nada que modificar; tampoco se pregunta.
+            if (sinCambios()) {
+                window.alert('No hay cambios para modificar.');
+                return;
+            }
+            if (!validate() || !window.confirm('¿Desea modificar el registro?')) return;
             const updated = toRow(form, selected as R);
             if (!(await persisted(update(updated), 'No se pudo modificar el registro.'))) return;
             setRows((prev) => prev.map((row) => (row === selected ? updated : row)));
             setSelected(updated as object);
+            fijaOriginal();
             window.alert(describe ? `Se modificó correctamente: ${describe(updated)}.` : 'Registro modificado correctamente.');
         }),
         onDelete: async () => {

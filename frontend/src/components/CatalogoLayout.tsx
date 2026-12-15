@@ -117,8 +117,8 @@ export default function CatalogoLayout<R>({
                                             type="button"
                                             className="stc-btn stc-exit-btn"
                                             data-enter-guarda
-                                            // Modificar siempre pregunta antes, con el botón o con Enter.
-                                            onClick={() => window.confirm('¿Desea modificar el registro?') && onModify()}
+                                            // onModify pregunta antes de modificar, con el botón o con Enter (useCatalogo.ts).
+                                            onClick={onModify}
                                         >
                                             Modificar
                                         </button>
