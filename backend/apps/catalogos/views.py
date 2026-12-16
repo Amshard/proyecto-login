@@ -1,4 +1,5 @@
 from django.db import connection, transaction
+from django.http import HttpResponse
 from rest_framework import generics, status
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -176,6 +177,69 @@ class RolTaquillaOcupadosView(APIView):
         with connection.cursor() as cursor:
             cursor.execute('SELECT COUNT(*) FROM rol_taquilla WHERE id_expediente > 0')
             return Response({'ocupados': cursor.fetchone()[0]})
+
+
+class PersonalTaquillaExcelView(APIView):
+    """GET ?anio=: the rows of the A Excel Personal de Taquilla report, with that year's programa_vacacional."""
+
+    sql = (
+        'SELECT p.id_expediente AS Expediente, p.nombre AS Nombre, NULL AS Linea, r.id_tramo AS tramo, '
+        'r.id_taquilla AS taquilla, r.turno AS turno, r.id_descansos AS descansos, r.categoria AS categoria, '
+        'p.fecha_ingreso AS Fecha_ingreso, r.id_permanencia AS perma, r.calificacion AS calificacion, '
+        'pv.periodo1 AS periodo1, pv.fecha_ini1 AS fecha1, pv.dias1 AS dias1, '
+        'pv.periodo2 AS periodo2, pv.fecha_ini2 AS fecha2, pv.dias2 AS dias2, '
+        "p.sexo AS sexo, p.prejubilacion AS prejub, ' ' AS Obsv "
+        'FROM cat_personal_taquilla p '
+        'LEFT JOIN rol_taquilla r ON r.id_expediente = p.id_expediente AND r.id_expediente > 0 '
+        'LEFT JOIN programa_vacacional pv ON pv.id_expediente = p.id_expediente AND pv.id_expediente > 0 '
+        'AND pv.id_año = %s '
+        'WHERE p.id_expediente > 0 ORDER BY p.nombre'
+    )
+
+    def get(self, request):
+        try:
+            anio = int(request.query_params.get('anio', ''))
+        except ValueError:
+            return Response({'detail': 'Debe capturar el Año.'}, status=status.HTTP_400_BAD_REQUEST)
+        rows = _fetch(self.sql, [anio])
+        for row in rows:
+            # As the old system, the Linea comes from the tramo: "01" -> "L-1", "0A" -> "L-A", "12" -> "L-12".
+            tramo = (row['tramo'] or '').strip()
+            row['Linea'] = f'L-{tramo[:2].lstrip("0")}' if tramo else None
+        return _xls_response('Personal_Taquillas.xls', 'Personal_Taquillas', rows, self.report_columns)
+
+    # The report's columns, in order (the aliases of `sql`). Not `headers`: APIView uses that name.
+    report_columns = (
+        'Expediente', 'Nombre', 'Linea', 'tramo', 'taquilla', 'turno', 'descansos', 'categoria', 'Fecha_ingreso',
+        'perma', 'calificacion', 'periodo1', 'fecha1', 'dias1', 'periodo2', 'fecha2', 'dias2', 'sexo', 'prejub', 'Obsv',
+    )
+
+
+def _xls_response(filename, sheet, rows, headers):
+    """An Excel 97-2003 (.xls) download: a header row, then one row per dict; dates show as dd/mm/yyyy."""
+    import datetime
+    import io
+
+    import xlwt  # Imported here so the server still starts if xlwt is missing from the venv.
+
+    book = xlwt.Workbook(encoding='utf-8')
+    ws = book.add_sheet(sheet)
+    bold = xlwt.easyxf('font: bold on')
+    date = xlwt.easyxf(num_format_str='dd/mm/yyyy')
+    for col, header in enumerate(headers):
+        ws.write(0, col, header, bold)
+    for r, row in enumerate(rows, start=1):
+        for col, header in enumerate(headers):
+            value = row.get(header)
+            if isinstance(value, datetime.date):
+                ws.write(r, col, value, date)
+            elif value is not None:
+                ws.write(r, col, value.rstrip() if isinstance(value, str) else value)
+    stream = io.BytesIO()
+    book.save(stream)
+    response = HttpResponse(stream.getvalue(), content_type='application/vnd.ms-excel')
+    response['Content-Disposition'] = f'attachment; filename="{filename}"'
+    return response
 
 
 class SinCtoView(QueryView):

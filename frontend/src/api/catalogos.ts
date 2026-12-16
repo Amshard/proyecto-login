@@ -137,6 +137,25 @@ export const getPersonalGaceta = getRows<PersonalGaceta>('personal-gaceta');
 export const getRolTaquilla = getRows<RolTaquilla>('rol-taquilla');
 export const getLugaresOcupados = async () =>
     (await api.get<{ ocupados: number }>('/rol-taquilla/ocupados/')).data.ocupados;
+/* Pide un archivo (como un Excel) y lo regresa como Blob. Si el servidor responde con error, su JSON también llega
+   como Blob, así que se convierte para que apiErrorMessage pueda leer el detalle. */
+const getArchivo = async (path: string, params: Record<string, string>) => {
+    try {
+        return (await api.get<Blob>(path, { params, responseType: 'blob' })).data;
+    } catch (error) {
+        if (axios.isAxiosError(error) && error.response?.data instanceof Blob) {
+            try {
+                error.response.data = JSON.parse(await error.response.data.text());
+            } catch {
+                // No era JSON: se deja el error como llegó.
+            }
+        }
+        throw error;
+    }
+};
+
+// Personal_Taquillas.xls: el personal, su lugar en el rol y su programa vacacional del año.
+export const getPersonalTaquillaExcel = (anio: string) => getArchivo('/personal-taquilla/excel/', { anio });
 export const getSinCto = getRows<{ id_expediente: number; sincto: string }>('rol-taquilla/sincto');
 
 export interface RolHist {

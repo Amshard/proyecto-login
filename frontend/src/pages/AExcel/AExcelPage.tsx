@@ -1,7 +1,7 @@
 import { useState } from 'react';
+import { apiErrorMessage } from '../../api/catalogos';
 import CatalogoLayout from '../../components/CatalogoLayout';
 import { RadioOption, SideButtons } from '../Procesos/ProcesoControls';
-import ProgressBar from '../Procesos/ProgressBar';
 import { useSinLugaresOcupados } from '../Procesos/useLugaresOcupados';
 import '../Procesos/Procesos.css';
 import './AExcel.css';
@@ -26,14 +26,37 @@ interface AExcelPageProps {
     opciones?: OpcionExcel[];
     /** Shows the occupied rol_taquilla places in Registros instead of 0. */
     lugares?: boolean;
+    /** Genera el Excel de la opción elegida con lo capturado en sus campos; regresa el texto para Mensaje. */
+    onGenera?: (valores: string[], elegida: number) => Promise<string>;
+    /** Sin botón Genera en Excel: al elegir la opción se hace esta pregunta y, si se acepta, se genera el archivo. */
+    preguntaAlElegir?: string;
 }
 
-export default function AExcelPage({ opcion, anio = true, opciones, lugares = false }: AExcelPageProps) {
+export default function AExcelPage({ opcion, anio = true, opciones, lugares = false, onGenera, preguntaAlElegir }: AExcelPageProps) {
     const lista = opciones ?? [{ label: opcion, campos: anio ? [ANIO] : [] }];
     const [elegida, setElegida] = useState<number | null>(null);
     const [valores, setValores] = useState<Record<string, string>>({});
-    const [mensaje] = useState('');
+    const [mensaje, setMensaje] = useState('');
     const [ocupados] = useSinLugaresOcupados();
+
+    const genera = async (elegida: number | null, pregunta?: string) => {
+        if (elegida === null || !onGenera) return;
+        const campos = lista[elegida].campos ?? [];
+        const capturados = campos.map((_, j) => valores[`${elegida}-${j}`] ?? '');
+        const falta = campos.findIndex((c, j) => capturados[j].length !== c.digitos);
+        if (falta >= 0) {
+            window.alert(`Debe capturar el campo ${campos[falta].label} (${campos[falta].digitos} dígitos).`);
+            return;
+        }
+        if (pregunta && !window.confirm(pregunta)) return;
+        setMensaje('Generando...');
+        try {
+            setMensaje(await onGenera(capturados, elegida));
+        } catch (error) {
+            setMensaje('');
+            window.alert(apiErrorMessage(error, 'No se pudo generar el Excel.'));
+        }
+    };
 
     const campo = (c: CampoExcel, i: number, j: number) => {
         const key = `${i}-${j}`;
@@ -51,8 +74,21 @@ export default function AExcelPage({ opcion, anio = true, opciones, lugares = fa
         );
     };
 
+    // Con preguntaAlElegir, la opción queda marcada mientras se revisan los campos, se pregunta y se genera; al final
+    // se desmarca para poder elegirla otra vez.
+    const generaAlElegir = async (i: number) => {
+        await genera(i, preguntaAlElegir);
+        setElegida(null);
+    };
+
+    const elige = (i: number) => {
+        setElegida(i);
+        // Se espera a que se pinte la opción marcada antes de mostrar la pregunta.
+        if (preguntaAlElegir) setTimeout(() => void generaAlElegir(i), 0);
+    };
+
     const radio = (op: OpcionExcel, i: number) => (
-        <RadioOption key={op.label} label={op.label} checked={elegida === i} onCheck={() => setElegida(i)} />
+        <RadioOption key={op.label} label={op.label} checked={elegida === i} onCheck={() => elige(i)} />
     );
 
     return (
@@ -62,7 +98,12 @@ export default function AExcelPage({ opcion, anio = true, opciones, lugares = fa
             pageClassName="stc-para-calificacion"
             statusLabel="Menú A Excel"
             count={lugares ? ocupados : 0}
-            actions={elegida !== null && <SideButtons buttons={[{ label: lista[elegida].boton ?? 'Genera en Excel' }]} />}
+            actions={
+                elegida !== null &&
+                !preguntaAlElegir && (
+                    <SideButtons buttons={[{ label: lista[elegida].boton ?? 'Genera en Excel', onClick: () => void genera(elegida) }]} />
+                )
+            }
         >
             <fieldset className="stc-report-options stc-rol-options stc-rol-options-wide">
                 <legend className="stc-report-options-title">A Excel</legend>
@@ -88,7 +129,6 @@ export default function AExcelPage({ opcion, anio = true, opciones, lugares = fa
                         </div>
                     ))
                 )}
-                <ProgressBar value={0} />
                 <input
                     className="stc-field-input stc-aexcel-ancho"
                     aria-label="Mensaje"

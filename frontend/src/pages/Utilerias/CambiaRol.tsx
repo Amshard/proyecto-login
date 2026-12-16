@@ -108,6 +108,8 @@ export default function CambiaRol() {
         rows.find((r) => String(r.anio) === f.anio && String(r.id_rol_anual) === f.id_rol_anual)
     );
     const onFieldChange = (field: keyof RolForm, value: string) => {
+        // Al teclear Año con un registro en pantalla se limpian las casillas, incluido el Rol.
+        if (field === 'anio' && selected) return onKeyChange(field, value, { id_rol_anual: '' });
         onKeyChange(field, value);
         if (field === 'id_rol_anual') updateField('nombre_rol', nombreRol(value));
     };
@@ -116,7 +118,7 @@ export default function CambiaRol() {
        1. Que el rol no esté ya ROLADO.
        2. Que sea el rol que sigue al rol vigente en la secuencia 1 > 2 > 3 > 4 > 1: Rol vigente + 1, en el año
           del rol vigente (según su fecha_fin), o el Rol 1 del año siguiente después del Rol 4, ya que un PRIMER ROL
-          inicia a fines de noviembre del año anterior. (Esta revisión está desactivada por ahora.)
+          inicia a fines de noviembre del año anterior. Si no lo es, se pregunta si se desea asignar de todos modos.
        3. Que se confirmen el respaldo y la asignación; si se cancela cualquiera de los dos, se avisa. */
     const asignaRol = async () => {
         const rol = selected as RolDelAnio | null;
@@ -132,8 +134,9 @@ export default function CambiaRol() {
         }
         const siguiente = (vigente.id_rol_anual % 4) + 1;
         const anio = Number(vigente.fecha_fin.slice(0, 4)) + (siguiente === 1 ? 1 : 0);
-        if (rol.anio !== anio || rol.id_rol_anual !== siguiente) {
-            window.alert('El Rol no es el que corresponde');
+        // Si no es el rol que sigue, se pregunta en lugar de bloquear; si se acepta, continúa la asignación.
+        if ((rol.anio !== anio || rol.id_rol_anual !== siguiente) && !window.confirm('El Rol NO es el que corresponde ¿Desea continuar?')) {
+            window.alert('Proceso cancelado');
             return;
         }
         if (!window.confirm('Antes de asignar el nuevo Rol respalde por favor ¿Ya hizo su respaldo?') || !window.confirm(`¿Desea asignar el ${describe(rol)} para el siguiente Trimestre?`)) {
