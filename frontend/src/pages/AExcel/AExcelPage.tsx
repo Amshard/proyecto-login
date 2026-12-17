@@ -30,9 +30,19 @@ interface AExcelPageProps {
     onGenera?: (valores: string[], elegida: number) => Promise<string>;
     /** Sin botón Genera en Excel: al elegir la opción se hace esta pregunta y, si se acepta, se genera el archivo. */
     preguntaAlElegir?: string;
+    /** Con una sola opción, pone sus campos centrados arriba del botón de opción en lugar de a su izquierda. */
+    apilado?: boolean;
 }
 
-export default function AExcelPage({ opcion, anio = true, opciones, lugares = false, onGenera, preguntaAlElegir }: AExcelPageProps) {
+export default function AExcelPage({
+    opcion,
+    anio = true,
+    opciones,
+    lugares = false,
+    onGenera,
+    preguntaAlElegir,
+    apilado = false,
+}: AExcelPageProps) {
     const lista = opciones ?? [{ label: opcion, campos: anio ? [ANIO] : [] }];
     const [elegida, setElegida] = useState<number | null>(null);
     const [valores, setValores] = useState<Record<string, string>>({});
@@ -98,10 +108,12 @@ export default function AExcelPage({ opcion, anio = true, opciones, lugares = fa
             pageClassName="stc-para-calificacion"
             statusLabel="Menú A Excel"
             count={lugares ? ocupados : 0}
+            // Ya no hay botón Genera en Excel: solo se muestra el botón propio de una opción (como Ver Reporte).
             actions={
                 elegida !== null &&
-                !preguntaAlElegir && (
-                    <SideButtons buttons={[{ label: lista[elegida].boton ?? 'Genera en Excel', onClick: () => void genera(elegida) }]} />
+                !preguntaAlElegir &&
+                lista[elegida].boton && (
+                    <SideButtons buttons={[{ label: lista[elegida].boton, onClick: () => void genera(elegida) }]} />
                 )
             }
         >
@@ -123,7 +135,7 @@ export default function AExcelPage({ opcion, anio = true, opciones, lugares = fa
                     </>
                 ) : (
                     lista.map((op, i) => (
-                        <div key={op.label} className="stc-aexcel-fila">
+                        <div key={op.label} className={`stc-aexcel-fila${apilado ? ' stc-aexcel-apilada' : ''}`}>
                             {op.campos?.map((c, j) => campo(c, i, j))}
                             {radio(op, i)}
                         </div>

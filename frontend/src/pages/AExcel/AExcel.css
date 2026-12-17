@@ -19,6 +19,13 @@
   gap: 102px;
 }
 
+/* Campos centrados arriba del botón de opción. */
+.stc-aexcel-apilada {
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+}
+
 .stc-aexcel-fila .stc-field-label {
   color: black;
 }
@@ -29,7 +36,7 @@
 
 .stc-aexcel-ancho {
   box-sizing: border-box;
-  width: min(800px, 100%);
+  width: min(300px, 100%);
   height: 30px;
 }
 

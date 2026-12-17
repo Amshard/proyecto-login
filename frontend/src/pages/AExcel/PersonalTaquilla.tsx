@@ -9,11 +9,11 @@ const genera = async ([anio]: string[]) => {
 };
 
 export default function PersonalTaquilla() {
-    // Sin botón: al marcar la opción se pregunta si se genera el archivo.
     return (
         <AExcelPage
             opcion="Personal de Taquilla"
             lugares
+            apilado
             onGenera={genera}
             preguntaAlElegir="¿Desea generar el archivo Personal_Taquillas.xls?"
         />

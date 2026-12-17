@@ -9,6 +9,7 @@ urlpatterns = [
     path('descansos/', views.DescansoListView.as_view(), name='descansos'),
     path('personal-taquilla/', views.PersonalTaquillaListView.as_view(), name='personal-taquilla'),
     path('personal-taquilla/excel/', views.PersonalTaquillaExcelView.as_view(), name='personal-taquilla-excel'),
+    path('calificaciones/excel/', views.CalificacionaExcelView.as_view(), name='CalificacionesaExcel'),
     path('personal-respaldo/',views.PersonalRespaldoListView.as_view(), name='personal-respaldo'),
     path('personal-gaceta/', views.PersonalGacetaListView.as_view(), name='personal-gaceta'),
     path('personal-gaceta/califica/', views.CalificaProvisionalView.as_view(), name='personal-gaceta-califica'),

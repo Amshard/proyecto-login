@@ -215,6 +215,32 @@ class PersonalTaquillaExcelView(APIView):
     )
 
 
+
+class CalificacionaExcelView(APIView):
+    """GET: Calificaciones.xls, the calificacion_taq rows with each person's catalog data."""
+
+    sql = (
+        "SELECT c.id_expediente AS Expediente, ISNULL(p.nombre, 'Empleado No Existe en Catalogo de Personal') AS Nombre, "
+        "p.fecha_ingreso AS Fecha_ingreso, ISNULL(p.sexo, 'F') AS Sexo, c.id_años_cumplidos AS Antiguedad, "
+        'c.cal_porantiguedad AS Cal_porantiguedad, c.id_faltas AS Faltas, c.cal_porfaltas AS Cal_porfaltas, '
+        'c.id_retardos AS Retardos, c.cal_porretardos AS Cal_porretardos, c.monto_faltante_efec AS Monto_faltante_efec, '
+        'c.cal_porfaltante_efec AS Cal_porfaltante_efec, c.id_frecuencia AS Frecuencia, c.cal_porfrecuencia_fefec AS Cal_porfrecuencia_fefec, '
+        'c.amonestaciones AS Amonestaciones, c.notas AS Notas, c.suspensiones AS Suspensiones, c.id_sanciones AS Sanciones, '
+        'c.cal_porsanciones AS Cal_porsanciones, c.cal_pormerito AS Cal_pormerito, c.id_roles_enturno AS Roles_enturno, '
+        'c.cal_roles_enturno AS Cal_roles_enturno, c.id_roles_enlinea AS Roles_enlinea, c.cal_roles_enlinea AS Cal_roles_enlinea, '
+        'c.calificacion AS Calificacion, c.id_permanencia AS Permanencia '
+        'FROM calificacion_taq c '
+        'LEFT JOIN cat_personal_taquilla p ON p.id_expediente = c.id_expediente '
+        'ORDER BY c.id_expediente'
+    )
+
+    def get(self, request):
+        rows = _fetch(self.sql)
+        # The columns go in the order of the query's aliases.
+        columns = list(rows[0]) if rows else []
+        return _xls_response('Calificaciones.xls', 'Calificaciones', rows, columns)
+
+
 def _xls_response(filename, sheet, rows, headers):
     """An Excel 97-2003 (.xls) download: a header row, then one row per dict; dates show as dd/mm/yyyy."""
     import datetime

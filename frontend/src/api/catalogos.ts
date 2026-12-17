@@ -156,6 +156,8 @@ const getArchivo = async (path: string, params: Record<string, string>) => {
 
 // Personal_Taquillas.xls: el personal, su lugar en el rol y su programa vacacional del año.
 export const getPersonalTaquillaExcel = (anio: string) => getArchivo('/personal-taquilla/excel/', { anio });
+// Calificaciones.xls: las calificaciones de calificacion_taq con los datos del catálogo de personal.
+export const getCalificacionaExcel = () => getArchivo('/calificaciones/excel/', {});
 export const getSinCto = getRows<{ id_expediente: number; sincto: string }>('rol-taquilla/sincto');
 
 export interface RolHist {
