@@ -133,6 +133,12 @@ export const getTaquillas = getRows<Taquilla>('taquillas');
 export type TaquillaOperacion = Pick<Taquilla, 'id_taquilla' | 'turno'> & { linea: string; nombre_estacion: string };
 export const getTaquillasOperacion = getRows<TaquillaOperacion>('taquillas/operacion');
 export const getPersonalTaquilla = getRows<PersonalTaquilla>('personal-taquilla');
+// Cuántos registros tiene cat_personal_taquilla.
+export const getPersonalTaquillaConteo = async () =>
+    (await api.get<{ registros: number }>('/personal-taquilla/conteo/')).data.registros;
+// Cuántos registros tiene calificacion_taq.
+export const getCalificacionesConteo = async () =>
+    (await api.get<{ registros: number }>('/calificaciones/conteo/')).data.registros;
 export const getPersonalGaceta = getRows<PersonalGaceta>('personal-gaceta');
 export const getRolTaquilla = getRows<RolTaquilla>('rol-taquilla');
 export const getLugaresOcupados = async () =>
@@ -159,6 +165,7 @@ export const getPersonalTaquillaExcel = (anio: string) => getArchivo('/personal-
 // Calificaciones.xls: las calificaciones de calificacion_taq con los datos del catálogo de personal.
 export const getCalificacionaExcel = () => getArchivo('/calificaciones/excel/', {});
 export const getSinCto = getRows<{ id_expediente: number; sincto: string }>('rol-taquilla/sincto');
+export const getRolVigenteaExcel = (anio: string) => getArchivo('/rolvigente/excel/', { anio });
 
 export interface RolHist {
     rol_anio: number;

@@ -1,4 +1,4 @@
-import { getCalificacionaExcel } from '../../api/catalogos';
+import { getCalificacionaExcel, getCalificacionesConteo } from '../../api/catalogos';
 import { descargaArchivo } from '../../utils/excel';
 import AExcelPage from './AExcelPage';
 
@@ -9,12 +9,11 @@ const genera = async () => {
 };
 
 export default function Calificaciones() {
-    // Sin botón: al marcar la opción se pregunta si se genera el archivo.
     return (
         <AExcelPage
             opcion="Calificaciones del Personal de Taquilla"
+            getRegistros={getCalificacionesConteo}
             anio={false}
-            lugares
             onGenera={genera}
             preguntaAlElegir="¿Desea generar el archivo Calificaciones.xls?"
         />

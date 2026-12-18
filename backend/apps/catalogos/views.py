@@ -179,6 +179,20 @@ class RolTaquillaOcupadosView(APIView):
             return Response({'ocupados': cursor.fetchone()[0]})
 
 
+class PersonalTaquillaConteoView(APIView):
+    """GET {registros}: how many rows cat_personal_taquilla has."""
+
+    def get(self, request):
+        return Response({'registros': models.PersonalTaquilla.objects.count()})
+
+
+class CalificacionesConteoView(APIView):
+    """GET {registros}: how many rows calificacion_taq has."""
+
+    def get(self, request):
+        return Response(_fetch('SELECT COUNT(*) AS registros FROM calificacion_taq')[0])
+
+
 class PersonalTaquillaExcelView(APIView):
     """GET ?anio=: the rows of the A Excel Personal de Taquilla report, with that year's programa_vacacional."""
 
@@ -241,8 +255,43 @@ class CalificacionaExcelView(APIView):
         return _xls_response('Calificaciones.xls', 'Calificaciones', rows, columns)
 
 
+class RolvigenteaExcelView(APIView):
+    """GET ?anio=: Rol_Vigente_para_Carga_WEB.xls, with that year's programa_vacacional."""
+
+    sql = (
+        'SELECT p.id_expediente AS EXPEDIENTE, p.nombre AS NOMBRE, NULL AS LINEA, r.turno AS TURNO, '
+        'r.id_descansos AS DESCANSOS, r.categoria AS CATEGORIA, pv.periodo1 AS PERIODO1, '
+        'pv.fecha_ini1 AS FECHA1, pv.dias1 AS DIAS1, pv.periodo2 AS PERIODO2, pv.fecha_ini2 AS FECHA2, '
+        'pv.dias2 AS DIAS2, r.id_tramo AS TRAMO, r.id_taquilla AS TAQUILLA '
+        'FROM cat_personal_taquilla p '
+        'LEFT JOIN rol_taquilla r '
+        'ON r.id_expediente = p.id_expediente AND r.id_expediente > 0 '
+        'LEFT JOIN programa_vacacional pv '
+        'ON pv.id_expediente = p.id_expediente AND pv.id_expediente > 0 AND pv.id_año = %s '
+        'WHERE p.id_expediente > 0 '
+        'ORDER BY p.nombre'
+    )
+
+    report_columns = (
+        'EXPEDIENTE', 'NOMBRE', 'LINEA', 'TURNO', 'DESCANSOS', 'CATEGORIA', 'PERIODO1', 'FECHA1', 'DIAS1',
+        'PERIODO2', 'FECHA2', 'DIAS2', 'TRAMO', 'TAQUILLA', 
+    )
+
+    def get(self, request):
+        try:
+            anio = int(request.query_params.get('anio', ''))
+        except ValueError:
+            return Response({'detail': 'Debe capturar el Año.'}, status=status.HTTP_400_BAD_REQUEST)
+        rows = _fetch(self.sql, [anio])
+        for row in rows:
+            tramo = (row['TRAMO'] or '').strip()
+            row['LINEA'] = f'L-{tramo[:2].lstrip("0")}' if tramo else None
+        return _xls_response('Rol_Vigente_para_Carga_WEB.xls', 'RolVigente', rows, self.report_columns)
+
+
+
 def _xls_response(filename, sheet, rows, headers):
-    """An Excel 97-2003 (.xls) download: a header row, then one row per dict; dates show as dd/mm/yyyy."""
+    """An Excel 97-2003 (.xls) download: a header row, then one row per dict; dates show as dd/mm/yyyy, empty values as --."""
     import datetime
     import io
 
@@ -257,10 +306,16 @@ def _xls_response(filename, sheet, rows, headers):
     for r, row in enumerate(rows, start=1):
         for col, header in enumerate(headers):
             value = row.get(header)
-            if isinstance(value, datetime.date):
+            if isinstance(value, str):
+                value = value.rstrip()
+                if value and not value.strip(' 0'):
+                    value = '0'  # "00" or "0000" show as just "0".
+            if value is None or value == '':
+                ws.write(r, col, '--')
+            elif isinstance(value, datetime.date):
                 ws.write(r, col, value, date)
-            elif value is not None:
-                ws.write(r, col, value.rstrip() if isinstance(value, str) else value)
+            else:
+                ws.write(r, col, value)
     stream = io.BytesIO()
     book.save(stream)
     response = HttpResponse(stream.getvalue(), content_type='application/vnd.ms-excel')

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { apiErrorMessage } from '../../api/catalogos';
 import CatalogoLayout from '../../components/CatalogoLayout';
 import { RadioOption, SideButtons } from '../Procesos/ProcesoControls';
@@ -26,6 +26,8 @@ interface AExcelPageProps {
     opciones?: OpcionExcel[];
     /** Shows the occupied rol_taquilla places in Registros instead of 0. */
     lugares?: boolean;
+    /** Trae el número que se muestra en Registros, en lugar del de `lugares`. */
+    getRegistros?: () => Promise<number>;
     /** Genera el Excel de la opción elegida con lo capturado en sus campos; regresa el texto para Mensaje. */
     onGenera?: (valores: string[], elegida: number) => Promise<string>;
     /** Sin botón Genera en Excel: al elegir la opción se hace esta pregunta y, si se acepta, se genera el archivo. */
@@ -39,6 +41,7 @@ export default function AExcelPage({
     anio = true,
     opciones,
     lugares = false,
+    getRegistros,
     onGenera,
     preguntaAlElegir,
     apilado = false,
@@ -48,6 +51,11 @@ export default function AExcelPage({
     const [valores, setValores] = useState<Record<string, string>>({});
     const [mensaje, setMensaje] = useState('');
     const [ocupados] = useSinLugaresOcupados();
+    const [registros, setRegistros] = useState(0);
+
+    useEffect(() => {
+        getRegistros?.().then(setRegistros).catch(() => {});
+    }, [getRegistros]);
 
     const genera = async (elegida: number | null, pregunta?: string) => {
         if (elegida === null || !onGenera) return;
@@ -107,7 +115,7 @@ export default function AExcelPage({
             hideTabs
             pageClassName="stc-para-calificacion"
             statusLabel="Menú A Excel"
-            count={lugares ? ocupados : 0}
+            count={getRegistros ? registros : lugares ? ocupados : 0}
             // Ya no hay botón Genera en Excel: solo se muestra el botón propio de una opción (como Ver Reporte).
             actions={
                 elegida !== null &&
