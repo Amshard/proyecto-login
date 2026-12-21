@@ -288,6 +288,31 @@ class RolvigenteaExcelView(APIView):
             row['LINEA'] = f'L-{tramo[:2].lstrip("0")}' if tramo else None
         return _xls_response('Rol_Vigente_para_Carga_WEB.xls', 'RolVigente', rows, self.report_columns)
 
+class RespaldaRolaExcelView(APIView):
+
+    sql = (
+        'SELECT numero, id_tramo, lugar, id_taquilla, turno, id_expediente, categoria, '
+        'id_descansos, id_permanencia, faltas, calificacion, '
+        'usuario_alta, fecha_alta, usuario_modif, fecha_modif '
+    'FROM rol_taquilla '
+    'ORDER BY numero '
+    )
+
+    def get (self, request):
+        import datetime
+
+        rows = _fetch(self.sql)
+        columns = list(rows[0]) if rows else []
+        # File name carries the rol vigente number and the current year, e.g. Rol-4-2026-BD_cat_personal_Taquilla.xls;
+        # with no rol vigente: Rol-2026-BD_cat_personal_Taquilla_DespuesRolar.xls.
+        anio = datetime.date.today().year
+        vigente = _fetch('SELECT id_rol_anual FROM rolvigente')
+        if vigente:
+            filename = f'Rol-{vigente[0]["id_rol_anual"]}-{anio}-BD_cat_personal_Taquilla.xls'
+        else:
+            filename = f'Rol-{anio}-BD_cat_personal_Taquilla_DespuesRolar.xls'
+        return _xls_response (filename, 'Respaldo Rol', rows, columns)
+
 
 
 def _xls_response(filename, sheet, rows, headers):

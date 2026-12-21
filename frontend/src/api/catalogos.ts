@@ -145,9 +145,13 @@ export const getLugaresOcupados = async () =>
     (await api.get<{ ocupados: number }>('/rol-taquilla/ocupados/')).data.ocupados;
 /* Pide un archivo (como un Excel) y lo regresa como Blob. Si el servidor responde con error, su JSON también llega
    como Blob, así que se convierte para que apiErrorMessage pueda leer el detalle. */
-const getArchivo = async (path: string, params: Record<string, string>) => {
+const getArchivoConNombre = async (path: string, params: Record<string, string>) => {
     try {
-        return (await api.get<Blob>(path, { params, responseType: 'blob' })).data;
+        const respuesta = await api.get<Blob>(path, { params, responseType: 'blob' });
+        // El nombre que el servidor le da al archivo (Content-Disposition: attachment; filename="...").
+        const disposicion = String(respuesta.headers['content-disposition'] ?? '');
+        const nombre = /filename="?([^";]+)"?/.exec(disposicion)?.[1] ?? '';
+        return { archivo: respuesta.data, nombre };
     } catch (error) {
         if (axios.isAxiosError(error) && error.response?.data instanceof Blob) {
             try {
@@ -160,10 +164,15 @@ const getArchivo = async (path: string, params: Record<string, string>) => {
     }
 };
 
+const getArchivo = async (path: string, params: Record<string, string>) =>
+    (await getArchivoConNombre(path, params)).archivo;
+
 // Personal_Taquillas.xls: el personal, su lugar en el rol y su programa vacacional del año.
 export const getPersonalTaquillaExcel = (anio: string) => getArchivo('/personal-taquilla/excel/', { anio });
 // Calificaciones.xls: las calificaciones de calificacion_taq con los datos del catálogo de personal.
 export const getCalificacionaExcel = () => getArchivo('/calificaciones/excel/', {});
+// Rol-<N>-<año actual>-BD_cat_personal_Taquilla.xls: respaldo de rol_taquilla; regresa el archivo y su nombre.
+export const getRespaldaRolaExcel = () => getArchivoConNombre('respalda-rol/excel/', {});
 export const getSinCto = getRows<{ id_expediente: number; sincto: string }>('rol-taquilla/sincto');
 export const getRolVigenteaExcel = (anio: string) => getArchivo('/rolvigente/excel/', { anio });
 

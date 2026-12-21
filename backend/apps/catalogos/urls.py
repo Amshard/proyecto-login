@@ -17,6 +17,7 @@ urlpatterns = [
     path('personal-gaceta/', views.PersonalGacetaListView.as_view(), name='personal-gaceta'),
     path('personal-gaceta/califica/', views.CalificaProvisionalView.as_view(), name='personal-gaceta-califica'),
     path('taquillas/', views.TaquillaListView.as_view(), name='taquillas'),
+    path('respalda-rol/excel/', views.RespaldaRolaExcelView.as_view(), name='respalda-rol-excel'),
     path('antiguedad-stc/', views.AntiguedadStcListView.as_view(), name='antiguedad-stc'),
     path('asistencia/', views.AsistenciaListView.as_view(), name='asistencia'),
     path('puntualidad/', views.PuntualidadListView.as_view(), name='puntualidad'),

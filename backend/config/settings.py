@@ -52,6 +52,9 @@ CSRF_TRUSTED_ORIGINS = [
 
 CORS_ALLOW_CREDENTIALS = True
 
+# Lets the frontend read the name the server gives a downloaded file.
+CORS_EXPOSE_HEADERS = ['Content-Disposition']
+
 AUTH_USER_MODEL = 'users.User'
 
 REST_FRAMEWORK = {
