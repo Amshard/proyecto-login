@@ -175,6 +175,7 @@ export const getCalificacionaExcel = () => getArchivo('/calificaciones/excel/', 
 export const getRespaldaRolaExcel = () => getArchivoConNombre('respalda-rol/excel/', {});
 export const getSinCto = getRows<{ id_expediente: number; sincto: string }>('rol-taquilla/sincto');
 export const getRolVigenteaExcel = (anio: string) => getArchivo('/rolvigente/excel/', { anio });
+export const getRespaldaPersonalaExcel = () => getArchivoConNombre('respalda-personal/excel/', {});
 
 export interface RolHist {
     rol_anio: number;

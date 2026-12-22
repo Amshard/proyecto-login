@@ -308,12 +308,33 @@ class RespaldaRolaExcelView(APIView):
         anio = datetime.date.today().year
         vigente = _fetch('SELECT id_rol_anual FROM rolvigente')
         if vigente:
+            filename = f'Rol-{vigente[0]["id_rol_anual"]}-{anio}-BD_Rol_Taquilla.xls'
+        else:
+            filename = f'Rol-{anio}-BD_Rol_Taquilla_DespuesRolar.xls'
+        return _xls_response (filename, 'Respaldo Rol', rows, columns)
+
+class RespaldaPersonalaExcelView(APIView):
+
+    sql = (
+            'SELECT id_expediente, nombre, fecha_ingreso, prejubilacion, '
+            'usuario_alta, fecha_alta, usuario_modif, fecha_modif, '
+            'sexo AS Genero '
+        'FROM cat_personal_taquilla '
+        'ORDER BY id_expediente '
+    )
+
+    def get (self, request):
+        import datetime
+
+        rows = _fetch(self.sql)
+        columns = list(rows[0]) if rows else []
+        anio = datetime.date.today().year
+        vigente = _fetch('SELECT id_rol_anual FROM rolvigente')
+        if vigente:
             filename = f'Rol-{vigente[0]["id_rol_anual"]}-{anio}-BD_cat_personal_Taquilla.xls'
         else:
             filename = f'Rol-{anio}-BD_cat_personal_Taquilla_DespuesRolar.xls'
         return _xls_response (filename, 'Respaldo Rol', rows, columns)
-
-
 
 def _xls_response(filename, sheet, rows, headers):
     """An Excel 97-2003 (.xls) download: a header row, then one row per dict; dates show as dd/mm/yyyy, empty values as --."""

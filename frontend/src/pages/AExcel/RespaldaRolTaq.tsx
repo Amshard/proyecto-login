@@ -2,7 +2,7 @@ import { getRespaldaRolaExcel, getPersonalTaquillaConteo } from '../../api/catal
 import { descargaArchivo } from '../../utils/excel';
 import AExcelPage from './AExcelPage';
 
-// El servidor arma el nombre con el rol vigente y el año actual (Rol-4-2026-BD_cat_personal_Taquilla.xls).
+// El servidor arma el nombre con el rol vigente y el año actual.
 const genera = async () => {
     const { archivo, nombre } = await getRespaldaRolaExcel();
     const nombreArchivo = nombre || 'BD_Rol_Taquilla.xls';
