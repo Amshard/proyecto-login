@@ -9,6 +9,11 @@ import './AExcel.css';
 export interface CampoExcel {
     label: string;
     digitos: number;
+    /** Revisa lo capturado y regresa el aviso si no es válido ('' si está bien); puede depender de otros campos
+        (`valores`, por clave `${opción}-${campo}`). Con ella basta capturar 1 dígito. */
+    valida?: (valor: string, valores: Record<string, string>) => string;
+    /** No muestra la etiqueta en pantalla, pero se sigue usando en los avisos. */
+    sinEtiqueta?: boolean;
 }
 
 export interface OpcionExcel {
@@ -16,6 +21,8 @@ export interface OpcionExcel {
     campos?: CampoExcel[];
     titulo?: string;
     boton?: string;
+    /** Al elegir esta opción se hace esta pregunta y, si se acepta, se genera (como preguntaAlElegir, solo para ella). */
+    pregunta?: string;
 }
 
 const ANIO: CampoExcel = { label: 'Año', digitos: 4 };
@@ -57,13 +64,39 @@ export default function AExcelPage({
         getRegistros?.().then(setRegistros).catch(() => {});
     }, [getRegistros]);
 
+    /* Revisa todos los campos con `valida`, en orden (así, si se borra un Pdo equivocado, los campos que dependen de
+       él ya lo ven vacío). Los equivocados se borran y se avisa; regresa false si hubo alguno. */
+    const revisa = () => {
+        const nuevos = { ...valores };
+        const avisos: string[] = [];
+        lista.forEach((op, i) =>
+            op.campos?.forEach((c, j) => {
+                const key = `${i}-${j}`;
+                const aviso = nuevos[key] && c.valida ? c.valida(nuevos[key], nuevos) : '';
+                if (aviso) {
+                    avisos.push(aviso);
+                    nuevos[key] = '';
+                }
+            })
+        );
+        if (!avisos.length) return true;
+        setValores(nuevos);
+        // Si varios campos tienen el mismo aviso, se muestra una sola vez.
+        window.alert([...new Set(avisos)].join('\n'));
+        return false;
+    };
+
     const genera = async (elegida: number | null, pregunta?: string) => {
         if (elegida === null || !onGenera) return;
+        if (!revisa()) return;
         const campos = lista[elegida].campos ?? [];
         const capturados = campos.map((_, j) => valores[`${elegida}-${j}`] ?? '');
-        const falta = campos.findIndex((c, j) => capturados[j].length !== c.digitos);
+        const falta = campos.findIndex((c, j) =>
+            c.valida ? capturados[j] === '' : capturados[j].length !== c.digitos
+        );
         if (falta >= 0) {
-            window.alert(`Debe capturar el campo ${campos[falta].label} (${campos[falta].digitos} dígitos).`);
+            const { label, digitos, valida } = campos[falta];
+            window.alert(`Debe capturar el campo ${label}${valida ? '' : ` (${digitos} dígitos)`}.`);
             return;
         }
         if (pregunta && !window.confirm(pregunta)) return;
@@ -80,13 +113,15 @@ export default function AExcelPage({
         const key = `${i}-${j}`;
         return (
             <label key={key} className="stc-aexcel-campo">
-                {c.label && <span className="stc-field-label">{c.label}</span>}
+                {c.label && !c.sinEtiqueta && <span className="stc-field-label">{c.label}</span>}
                 <input
                     className="stc-field-input stc-aexcel-input"
                     inputMode="numeric"
                     maxLength={c.digitos}
                     value={valores[key] ?? ''}
                     onChange={(e) => setValores((prev) => ({ ...prev, [key]: e.target.value.replace(/\D/g, '') }))}
+                    // Al salir de un campo se revisan todos: el que se dejó y los que dependen de él (como el Pdo).
+                    onBlur={revisa}
                 />
             </label>
         );
@@ -94,15 +129,16 @@ export default function AExcelPage({
 
     // Con preguntaAlElegir, la opción queda marcada mientras se revisan los campos, se pregunta y se genera; al final
     // se desmarca para poder elegirla otra vez.
-    const generaAlElegir = async (i: number) => {
-        await genera(i, preguntaAlElegir);
+    const generaAlElegir = async (i: number, pregunta: string) => {
+        await genera(i, pregunta);
         setElegida(null);
     };
 
     const elige = (i: number) => {
         setElegida(i);
         // Se espera a que se pinte la opción marcada antes de mostrar la pregunta.
-        if (preguntaAlElegir) setTimeout(() => void generaAlElegir(i), 0);
+        const pregunta = lista[i].pregunta ?? preguntaAlElegir;
+        if (pregunta) setTimeout(() => void generaAlElegir(i, pregunta), 0);
     };
 
     const radio = (op: OpcionExcel, i: number) => (

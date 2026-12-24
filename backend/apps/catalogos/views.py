@@ -254,6 +254,82 @@ class CalificacionaExcelView(APIView):
         columns = list(rows[0]) if rows else []
         return _xls_response('Calificaciones.xls', 'Calificaciones', rows, columns)
 
+class PersonalVacacionesaExcelView(APIView):
+    """GET ?anio=&pdo=: Pdo_<pdo>_Del_Prog_<de>_Al_Prog_<a>_Personal_Y_Vacaciones.xls, the people whose programa_vacacional of that year falls in that
+    periodo: Pdo 1 is periodo1 from 1 to 12, Pdo 2 is periodo2 from 14 to 25."""
+
+    # {pdo} is 1 or 2 (checked in get), never user text; the year and the range go as parameters.
+    sql = (
+        'SELECT p.id_expediente AS Expedte, p.nombre AS Nombre, NULL AS Linea, r.turno AS turno, r.id_descansos AS descso, '
+        'pv.periodo1 AS pdo_1, pv.periodo2 AS pdo_2, pv.fecha_ini{pdo} AS F_pdo, r.id_tramo AS tramo '
+        'FROM cat_personal_taquilla p '
+        'LEFT JOIN rol_taquilla r '
+        'ON r.id_expediente = p.id_expediente AND r.id_expediente > 0 '
+        'LEFT JOIN programa_vacacional pv '
+        'ON pv.id_expediente = p.id_expediente AND pv.id_expediente > 0 AND pv.id_año = %s '
+        'WHERE p.id_expediente > 0 '
+        'AND TRY_CONVERT(int, pv.periodo{pdo}) BETWEEN %s AND %s '
+        'ORDER BY p.nombre'
+    )
+
+    # Programas of each Pdo, as the page checks them.
+    programas = {1: (1, 12), 2: (14, 25)}
+
+    # tramo is only used to work out Linea; it isn't a column of the file.
+    report_columns = ('Expedte', 'Nombre', 'Linea', 'turno', 'descso', 'pdo_1', 'pdo_2', 'F_pdo')
+
+    def get(self, request):
+        try:
+            anio = int(request.query_params.get('anio', ''))
+        except ValueError:
+            return Response({'detail': 'Debe capturar el Año.'}, status=status.HTTP_400_BAD_REQUEST)
+        try:
+            pdo = int(request.query_params.get('pdo', ''))
+            de, a = self.programas[pdo]
+        except (ValueError, KeyError):
+            return Response({'detail': 'El periodo debe ser 1 o 2'}, status=status.HTTP_400_BAD_REQUEST)
+        rows = _fetch(self.sql.format(pdo=pdo), [anio, de, a])
+        for row in rows:
+            tramo = (row['tramo'] or '').strip()
+            row['Linea'] = f'L-{tramo[:2].lstrip("0")}' if tramo else None
+        filename = f'Pdo_{pdo}_Del_Prog_{de}_Al_Prog_{a}_Personal_Y_Vacaciones.xls'
+        return _xls_response(filename, 'Personal_Vacaciones', rows, self.report_columns)
+
+class PersonalVacacionesReporteView(APIView):
+    """GET ?de=&a=: the rows of the Personal y Vacaciones report, programa_vacacional_rep with its periodo from
+    Programa de to a. 1 to 12 is Período 1 (RptPerrs_Vacaciones), 14 to 25 is Período 2 (RptPerrs_Vacaciones2)."""
+
+    sql = {
+        1: (
+            'SELECT * FROM programa_vacacional_rep '
+            'WHERE periodo1 BETWEEN %s AND %s '
+            'ORDER BY periodo1, id_permanencia ASC, nombre ASC, substring(id_tramo,1,2) ASC, turno ASC'
+        ),
+        2: (
+            'SELECT * FROM programa_vacacional_rep '
+            'WHERE periodo2 BETWEEN %s AND %s '
+            'ORDER BY periodo2 ASC, id_permanencia ASC, nombre ASC'
+        ),
+    }
+
+    # Programas of each Período, as the page checks them.
+    programas = {1: (1, 12), 2: (14, 25)}
+
+    def get(self, request):
+        try:
+            de = int(request.query_params.get('de', ''))
+            a = int(request.query_params.get('a', ''))
+        except ValueError:
+            return Response({'detail': 'Debe capturar el Programa Inicial y Final.'}, status=status.HTTP_400_BAD_REQUEST)
+        pdo = next((p for p, (lo, hi) in self.programas.items() if lo <= de <= hi and lo <= a <= hi), None)
+        if pdo is None:
+            return Response({'detail': 'El periodo debe ser del 1 al 12 o del 14 al 25'}, status=status.HTTP_400_BAD_REQUEST)
+        if de > a:
+            return Response({'detail': 'El Programa Inicial no puede ser mayor que el Final.'}, status=status.HTTP_400_BAD_REQUEST)
+        # periodo1/periodo2 are 2-digit text ("02"), so the bounds go as 2-digit text too.
+        rows = _fetch(self.sql[pdo], [f'{de:02d}', f'{a:02d}'])
+        return Response({'periodo': pdo, 'rows': rows})
+
 
 class RolvigenteaExcelView(APIView):
     """GET ?anio=: Rol_Vigente_para_Carga_WEB.xls, with that year's programa_vacacional."""
