@@ -273,10 +273,10 @@ class PersonalVacacionesaExcelView(APIView):
     )
 
     # Programas of each Pdo, as the page checks them.
-    programas = {1: (1, 12), 2: (14, 25)}
+    programas = {1: (1, 13), 2: (14, 25)}
 
-    # tramo is only used to work out Linea; it isn't a column of the file.
-    report_columns = ('Expedte', 'Nombre', 'Linea', 'turno', 'descso', 'pdo_1', 'pdo_2', 'F_pdo')
+    # tramo is only used to work out Linea; it isn't a column of the file. {pdo}: only pdo_1 or pdo_2, as the Pdo asked.
+    report_columns = ('Expedte', 'Nombre', 'Linea', 'turno', 'descso', 'pdo_{pdo}', 'F_pdo')
 
     def get(self, request):
         try:
@@ -293,7 +293,8 @@ class PersonalVacacionesaExcelView(APIView):
             tramo = (row['tramo'] or '').strip()
             row['Linea'] = f'L-{tramo[:2].lstrip("0")}' if tramo else None
         filename = f'Pdo_{pdo}_Del_Prog_{de}_Al_Prog_{a}_Personal_Y_Vacaciones.xls'
-        return _xls_response(filename, 'Personal_Vacaciones', rows, self.report_columns)
+        columns = [c.format(pdo=pdo) for c in self.report_columns]
+        return _xls_response(filename, 'Personal_Vacaciones', rows, columns)
 
 class PersonalVacacionesReporteView(APIView):
     """GET ?de=&a=: the rows of the Personal y Vacaciones report, programa_vacacional_rep with its periodo from
@@ -313,7 +314,7 @@ class PersonalVacacionesReporteView(APIView):
     }
 
     # Programas of each Período, as the page checks them.
-    programas = {1: (1, 12), 2: (14, 25)}
+    programas = {1: (1, 13), 2: (14, 25)}
 
     def get(self, request):
         try:
@@ -323,7 +324,7 @@ class PersonalVacacionesReporteView(APIView):
             return Response({'detail': 'Debe capturar el Programa Inicial y Final.'}, status=status.HTTP_400_BAD_REQUEST)
         pdo = next((p for p, (lo, hi) in self.programas.items() if lo <= de <= hi and lo <= a <= hi), None)
         if pdo is None:
-            return Response({'detail': 'El periodo debe ser del 1 al 12 o del 14 al 25'}, status=status.HTTP_400_BAD_REQUEST)
+            return Response({'detail': 'El periodo debe ser del 1 al 13 o del 14 al 25'}, status=status.HTTP_400_BAD_REQUEST)
         if de > a:
             return Response({'detail': 'El Programa Inicial no puede ser mayor que el Final.'}, status=status.HTTP_400_BAD_REQUEST)
         # periodo1/periodo2 are 2-digit text ("02"), so the bounds go as 2-digit text too.

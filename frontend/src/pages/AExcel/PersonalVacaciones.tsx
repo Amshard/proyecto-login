@@ -8,8 +8,8 @@ import AExcelPage, { type CampoExcel, type OpcionExcel } from './AExcelPage';
 const OPCION_EXCEL = 'Personal de Taquillas por programa vacacional (Excel)';
 const OPCION_REPORTE = 'Personal de Taquillas por programa vacacional (Reporte)';
 
-// Programas que corresponden a cada Periodo: el 1 del 1 al 12 y el 2 del 14 al 25.
-const PROGRAMAS: Record<string, [number, number]> = { '1': [1, 12], '2': [14, 25] };
+// Programas que corresponden a cada Periodo: el 1 del 1 al 13 y el 2 del 14 al 25.
+const PROGRAMAS: Record<string, [number, number]> = { '1': [1, 13], '2': [14, 25] };
 
 const validaPdo = (valor: string) =>
     PROGRAMAS[Number(valor)] ? '' : `El periodo ${valor} debe ser 1 o 2`;
@@ -26,7 +26,7 @@ const validaPrograma = (valor: string, valores: Record<string, string>) => {
     }
     return Object.values(PROGRAMAS).some(([de, a]) => n >= de && n <= a)
         ? ''
-        : 'El periodo debe ser del 1 al 12 o del 14 al 25';
+        : 'El periodo debe ser del 1 al 13 o del 14 al 25';
 };
 
 const RANGO: CampoExcel[] = [
