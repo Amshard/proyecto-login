@@ -23,6 +23,8 @@ export interface Column<R> {
     above?: ReactNode;
     /** PDF only: the text this column shows on a report's rowNote line. */
     below?: (row: R) => string;
+    /** PDF only: prints this column's rows in bold. */
+    bold?: boolean;
 }
 
 interface DataTableProps<R> {

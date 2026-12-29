@@ -62,25 +62,28 @@ const PDO = () => `${lugar(OPCION_EXCEL)}-1`;
 
 const fecha = (value: string | null) => (value ? ddmmyyyy(value.slice(0, 10)) : '');
 
-// Columnas del reporte; las del periodo cambian según el Período (RptPerrs_Vacaciones / RptPerrs_Vacaciones2).
-const columnasReporte = (periodo: 1 | 2): Column<PersonalVacacionRep>[] => {
-    const pdo = periodo === 1
-        ? { programa: (r: PersonalVacacionRep) => r.periodo1, inicio: (r: PersonalVacacionRep) => r.fecha_ini1, dias: (r: PersonalVacacionRep) => r.dias1 }
-        : { programa: (r: PersonalVacacionRep) => r.periodo2, inicio: (r: PersonalVacacionRep) => r.fecha_ini2, dias: (r: PersonalVacacionRep) => r.dias2 };
+/* Columnas del reporte: los dos periodos, cada uno con su encabezado arriba de Fecha y Días. `programa` es el
+   Programa del Período del reporte (periodo1 o periodo2). */
+const columnasReporte = (programa: (r: PersonalVacacionRep) => string): Column<PersonalVacacionRep>[] => {
     return [
         { header: 'Expediente', cell: (r) => r.id_expediente, center: true },
         { header: 'Nombre', cell: (r) => r.nombre },
         { header: 'Sexo', cell: (r) => r.sexo, center: true },
-        { header: 'Fecha Ingreso', cell: (r) => fecha(r.fecha_ingreso), center: true },
         { header: 'Prejub.', cell: (r) => r.prejubilacion, center: true },
         { header: 'Línea', cell: (r) => r.id_linea, center: true },
-        { header: 'Tramo', cell: (r) => r.id_tramo, center: true },
-        { header: 'Turno', cell: (r) => r.turno, center: true },
-        { header: 'Descansos', cell: (r) => r.id_descansos, center: true },
-        { header: 'Perma.', cell: (r) => r.id_permanencia, center: true },
-        { header: 'Programa', cell: pdo.programa, center: true },
-        { header: 'Fecha Inicio', cell: (r) => fecha(pdo.inicio(r)), center: true },
-        { header: 'Días', cell: pdo.dias, center: true },
+        // Tramo, sin encabezado.
+        { header: '', cell: (r) => r.id_tramo, center: true },
+        { header: 'Turno', cell: (r) => r.turno, center: true }, 
+        { header: 'Descansos', cell: (r) => r.id_descansos, center: true }, 
+        { header: 'Perma.', cell: (r) => r.id_permanencia, center: true },    
+        // Programa, sin encabezado y en negritas.
+        { header: '', cell: programa, center: true, bold: true },
+        { header: 'Fecha', above: 'Periodo 1', cell: (r) => fecha(r.fecha_ini1), center: true, centerHeader: true },
+        { header: 'Días', above: 'Periodo 1', cell: (r) => r.dias1, center: true, centerHeader: true },
+        // periodo2, bajo el encabezado Periodo 2 y sin encabezado propio.
+        { header: '', above: 'Periodo 2', cell: (r) => r.periodo2, center: true, centerHeader: true },
+        { header: 'Fecha', above: 'Periodo 2', cell: (r) => fecha(r.fecha_ini2), center: true, centerHeader: true },
+        { header: 'Días', above: 'Periodo 2', cell: (r) => r.dias2, center: true, centerHeader: true },
     ];
 };
 
@@ -89,28 +92,39 @@ const verReporte = async ([de, a]: string[]) => {
     const { periodo, rows } = await getPersonalVacacionesReporte(de, a);
     if (!rows.length) return 'No hay personal en esos programas';
     const programa = (r: PersonalVacacionRep) => (periodo === 1 ? r.periodo1 : r.periodo2) ?? '';
+    // Total acumulado al terminar cada Programa (las filas ya vienen ordenadas por Programa).
+    const acumulado = new Map<string, number>();
+    rows.forEach((r, i) => acumulado.set(programa(r), i + 1));
     await openPdf({
-        title: 'PERSONAL DE TAQUILLAS POR PROGRAMA VACACIONAL',
-        subtitle: `Período ${periodo}, del Programa ${Number(de)} al ${Number(a)}`,
-        footerTitle: periodo === 1 ? 'RptPerrs_Vacaciones' : 'RptPerrs_Vacaciones2',
-        columns: columnasReporte(periodo),
+        // El título lleva el total general.
+        title: `PERSONAL DE TAQUILLAS POR PERIODO VACACIONAL DEL AÑO: ${rows.length}`,
+        footerTitle: 'RptPerrs_Vacaciones.rpt',
+        columns: columnasReporte(programa),
         rows,
         sortById: false,
         landscape: true,
         fontSize: 8,
-        sections: [{ key: programa, label: (r) => `Programa ${programa(r)}`, total: (g) => `Total: ${g.length}` }],
-        countLabel: 'Total de Personal',
+        // Renglones sin espacio entre ellos.
+        rowPadding: 2,
+        // Un apartado por Programa, sin título: solo su total, y cada uno empieza en una hoja nueva.
+        sections: [{ key: programa, label: () => '', total: (g) => `Total de Registros: ${acumulado.get(programa(g[0]))}`, totalLeft: true, pageBreak: true }],
+        // Sin la línea de total al final: el total general va en el título.
+        showCount: false,
     });
     return 'Se generó el reporte de Personal y Vacaciones';
 };
 
 // La opción Reporte abre el PDF; la opción Excel genera el archivo.
-const genera = async (valores: string[], elegida: number) => {
+const genera = async (valores: string[], elegida: number, todos: Record<string, string>) => {
     if (elegida === lugar(OPCION_REPORTE)) return verReporte(valores);
     if (elegida !== lugar(OPCION_EXCEL)) return '';
     const [anio, pdo] = valores;
-    // El servidor arma el nombre, como Pdo_1_Del_Prog_1_Al_Prog_12_Personal_Y_Vacaciones.xls.
-    const { archivo, nombre } = await getPersonalVacacionesaExcel(anio, pdo);
+    // El Excel también lee el Programa Inicial y Final (los campos de la opción Reporte).
+    const reporte = lugar(OPCION_REPORTE);
+    const de = todos[`${reporte}-0`] ?? '';
+    const a = todos[`${reporte}-1`] ?? '';
+    // El servidor arma el nombre, como Pdo_1_Del_Prog_3_Al_Prog_5_Personal_Y_Vacaciones.xls.
+    const { archivo, nombre } = await getPersonalVacacionesaExcel(anio, pdo, de, a);
     const nombreArchivo = nombre || 'Personal_Y_Vacaciones.xls';
     descargaArchivo(nombreArchivo, archivo);
     return `Se generó el archivo ${nombreArchivo}`;

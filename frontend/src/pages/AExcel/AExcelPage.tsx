@@ -36,7 +36,7 @@ interface AExcelPageProps {
     /** Trae el número que se muestra en Registros, en lugar del de `lugares`. */
     getRegistros?: () => Promise<number>;
     /** Genera el Excel de la opción elegida con lo capturado en sus campos; regresa el texto para Mensaje. */
-    onGenera?: (valores: string[], elegida: number) => Promise<string>;
+    onGenera?: (valores: string[], elegida: number, todos: Record<string, string>) => Promise<string>;
     /** Sin botón Genera en Excel: al elegir la opción se hace esta pregunta y, si se acepta, se genera el archivo. */
     preguntaAlElegir?: string;
     /** Con una sola opción, pone sus campos centrados arriba del botón de opción en lugar de a su izquierda. */
@@ -102,7 +102,8 @@ export default function AExcelPage({
         if (pregunta && !window.confirm(pregunta)) return;
         setMensaje('Generando...');
         try {
-            setMensaje(await onGenera(capturados, elegida));
+            // `todos`: lo capturado en todas las opciones (por `${opción}-${campo}`), por si se usan campos de otra.
+            setMensaje(await onGenera(capturados, elegida, valores));
         } catch (error) {
             setMensaje('');
             window.alert(apiErrorMessage(error, 'No se pudo generar el Excel.'));

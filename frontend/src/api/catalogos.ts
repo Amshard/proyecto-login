@@ -178,8 +178,9 @@ export const getRolVigenteaExcel = (anio: string) => getArchivo('/rolvigente/exc
 export const getRespaldaPersonalaExcel = () => getArchivoConNombre('respalda-personal/excel/', {});
 /* Pdo_<pdo>_Del_Prog_<de>_Al_Prog_<a>_Personal_Y_Vacaciones.xls: el personal con programa vacacional del Año en el
    Pdo (1: programas 1-12, 2: 14-25); regresa el archivo y el nombre que le da el servidor. */
-export const getPersonalVacacionesaExcel = (anio: string, pdo: string) =>
-    getArchivoConNombre('personal-vacaciones/excel/', { anio, pdo });
+// de y a: Programa Inicial y Final; vacíos, el servidor toma todo el Pdo.
+export const getPersonalVacacionesaExcel = (anio: string, pdo: string, de: string, a: string) =>
+    getArchivoConNombre('personal-vacaciones/excel/', { anio, pdo, de, a });
 // Una fila de programa_vacacional_rep (el reporte Personal y Vacaciones).
 export interface PersonalVacacionRep {
     id_expediente: number;
@@ -192,6 +193,7 @@ export interface PersonalVacacionRep {
     turno: string | null;
     id_descansos: string | null;
     id_permanencia: number | null;
+    id_año: number | null;
     periodo1: string | null;
     fecha_ini1: string | null;
     dias1: string | null;

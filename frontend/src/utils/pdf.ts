@@ -29,6 +29,8 @@ export interface PdfSection<R> {
     column?: number;
     /** Leaves out the thin line drawn above a top-level heading. */
     noLine?: boolean;
+    /** Puts the section's total at the left edge, in bold at the rows' size, instead of centered. */
+    totalLeft?: boolean;
 }
 
 /** Splits the rows into separate tables side by side, each with its title as the first column's header. */
@@ -254,7 +256,7 @@ function buildCatalogoPdfBlob<R>({
                     push(
                         tableColumns.map((c) => {
                             const text = c.repeatKey && previous && c.repeatKey(row) === c.repeatKey(previous) ? '' : cellText(c, row);
-                            return boldRows ? { content: text, styles: { fontStyle: 'bold' as const } } : text;
+                            return boldRows || c.bold ? { content: text, styles: { fontStyle: 'bold' as const } } : text;
                         }),
                         false
                     );
@@ -278,9 +280,16 @@ function buildCatalogoPdfBlob<R>({
                 return;
             }
             splitBy(sectionRows, section.key).forEach((group) => {
-                if (!(headed && level === 0)) spanRow(section.label(group[0]), { ...headingStyle(level), ...(section.noLine && { lineWidth: 0 }) }, true, section.column);
+                // A section with an empty label has no heading row, only its total.
+                const label = section.label(group[0]);
+                if (label && !(headed && level === 0)) spanRow(label, { ...headingStyle(level), ...(section.noLine && { lineWidth: 0 }) }, true, section.column);
                 addRows(group, level + 1);
-                if (section.total) spanRow(section.total(group), totalStyle(), false);
+                if (section.total)
+                    spanRow(
+                        section.total(group),
+                        { ...totalStyle(), ...(section.totalLeft && { halign: 'left' as const, fontSize, fontStyle: 'bold' as const }) },
+                        false
+                    );
             });
         };
         addRows(tableRows, 0);
@@ -288,6 +297,31 @@ function buildCatalogoPdfBlob<R>({
     };
 
     const BOTTOM_MARGIN = 40;
+
+    /* Group headings over the column headers: neighboring columns with the same `above` text share one centered
+       heading, underlined (like DataTable's above row). Only text `above` values count in the PDF. The columns with
+       no group show their header on this top row, next to the group headings, and leave the row below empty. */
+    const aboveText = (c: Column<R>) => (typeof c.above === 'string' ? c.above : '');
+    const hasAbove = tableColumns.some((c) => aboveText(c));
+    const headerRowIndex = hasAbove ? 1 : 0;
+    const aboveRow = (header: (c: Column<R>, i: number) => string) => {
+        const groups: { content: string; colSpan: number; group: boolean; center: boolean }[] = [];
+        tableColumns.forEach((c, i) => {
+            const text = aboveText(c);
+            const last = groups[groups.length - 1];
+            if (text && last?.group && last.content === text && aboveText(tableColumns[i - 1]) === text) last.colSpan += 1;
+            else if (text) groups.push({ content: text, colSpan: 1, group: true, center: true });
+            else groups.push({ content: header(c, i), colSpan: 1, group: false, center: !!c.centerHeader });
+        });
+        return groups.map(({ content, colSpan, group, center }) => ({
+            content,
+            colSpan,
+            styles: {
+                ...(center && { halign: 'center' as const }),
+                lineWidth: { top: 1, bottom: group ? 0.5 : 0, left: 0, right: 0 },
+            },
+        }));
+    };
 
     /** The heading repeated in the table header on every page, starting under its column. */
     const labelRow = ({ content, styles, column }: TableLabel) => {
@@ -320,7 +354,17 @@ function buildCatalogoPdfBlob<R>({
         return {
             theme: 'plain',
             head: [
-                tableColumns.map((c, i) => (c.centerHeader ? { content: header(c, i), styles: { halign: 'center' as const } } : header(c, i))),
+                ...(hasAbove ? [aboveRow(header)] : []),
+                tableColumns.map((c, i) => {
+                    // Under the group headings the header row has no top line of its own; the columns with no group
+                    // already showed their header on the top row.
+                    const content = hasAbove && !aboveText(c) ? '' : header(c, i);
+                    const styles = {
+                        ...(c.centerHeader && { halign: 'center' as const }),
+                        ...(hasAbove && { lineWidth: { top: 0, bottom: 1, left: 0, right: 0 } }),
+                    };
+                    return Object.keys(styles).length ? { content, styles } : content;
+                }),
                 ...(label ? [labelRow(label)] : []),
             ],
             body,
@@ -345,12 +389,14 @@ function buildCatalogoPdfBlob<R>({
                 lineWidth: 0,
             },
             willDrawCell: ({ section, row, column, cell }) => {
-                if (section === 'foot' || (section === 'head' && row.index !== 0)) return;
+                if (section === 'foot' || (section === 'head' && row.index !== headerRowIndex)) return;
                 if (section === 'body' && spans[row.index]) return;
                 const pdfColumn = tableColumns[column.index];
                 let offset = pdfColumn?.indent ?? 0;
-                if (pdfColumn?.center && section === 'body' && !pdfColumn.header) {
-                    // With no header to center under, the text is centered in the cell, like its `below` text.
+                if (pdfColumn?.center && section === 'body' && (!pdfColumn.header || pdfColumn.centerHeader)) {
+                    // With no header to center under, the text is centered in the cell, like its `below` text. Under a
+                    // centered header too: centering under the header's text would push a value wider than the header
+                    // (a date under "Fecha") out of its cell, over the column beside it.
                     cell.styles.halign = 'center';
                 } else if (pdfColumn?.center && section === 'body') {
                     const width = widthOf(pdfColumn, column.index);
@@ -478,12 +524,14 @@ function buildCatalogoPdfBlob<R>({
         const pageHeadingStyles = { ...headingStyle(0), lineWidth: 0 };
         pages.forEach((pageRows, index) => {
             if (index > 0) doc.addPage();
-            const label = pageSection && {
-                content: pageSection.label(pageRows[0]),
+            // An empty label adds no heading row to the page.
+            const content = pageSection?.label(pageRows[0]);
+            const label = pageSection && content ? {
+                content,
                 styles: pageHeadingStyles,
                 fromSection: true,
                 column: pageSection.column,
-            };
+            } : undefined;
             drawTable(pageRows, index === pages.length - 1, TABLE_TOP + headerShift, label);
         });
         finalY = lastTableY();

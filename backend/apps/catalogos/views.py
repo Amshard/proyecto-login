@@ -255,27 +255,32 @@ class CalificacionaExcelView(APIView):
         return _xls_response('Calificaciones.xls', 'Calificaciones', rows, columns)
 
 class PersonalVacacionesaExcelView(APIView):
-    """GET ?anio=&pdo=: Pdo_<pdo>_Del_Prog_<de>_Al_Prog_<a>_Personal_Y_Vacaciones.xls, the people whose programa_vacacional of that year falls in that
-    periodo: Pdo 1 is periodo1 from 1 to 12, Pdo 2 is periodo2 from 14 to 25."""
+    """GET ?anio=&pdo=&de=&a=: Pdo_<pdo>_Del_Prog_<de>_Al_Prog_<a>_Personal_Y_Vacaciones.xls, the people whose
+    programa_vacacional of that year has its periodo from Programa de to a (Programa Inicial y Final). Pdo 1 is periodo1
+    (programas 1 to 13), Pdo 2 is periodo2 (14 to 25); without de and a, the whole Pdo."""
 
-    # {pdo} is 1 or 2 (checked in get), never user text; the year and the range go as parameters.
+    # {pdo} is 1 or 2 (checked in get), never user text; the year and the range (TxtPdo, TxtPdo2) go as parameters.
+    # Período 1 uses periodo1/fecha_ini1 and Período 2 periodo2/fecha_ini2, as the old system.
     sql = (
         'SELECT p.id_expediente AS Expedte, p.nombre AS Nombre, NULL AS Linea, r.turno AS turno, r.id_descansos AS descso, '
-        'pv.periodo1 AS pdo_1, pv.periodo2 AS pdo_2, pv.fecha_ini{pdo} AS F_pdo, r.id_tramo AS tramo '
+        'pv.periodo{pdo} AS pdo_{pdo}, pv.fecha_ini{pdo} AS F_pdo '
         'FROM cat_personal_taquilla p '
         'LEFT JOIN rol_taquilla r '
         'ON r.id_expediente = p.id_expediente AND r.id_expediente > 0 '
         'LEFT JOIN programa_vacacional pv '
         'ON pv.id_expediente = p.id_expediente AND pv.id_expediente > 0 AND pv.id_año = %s '
         'WHERE p.id_expediente > 0 '
-        'AND TRY_CONVERT(int, pv.periodo{pdo}) BETWEEN %s AND %s '
+        'AND pv.periodo{pdo} BETWEEN %s AND %s '
         'ORDER BY p.nombre'
     )
+
+    # Linea comes from the tramo, as the old system worked it out by hand; the query above doesn't bring it.
+    tramos_sql = 'SELECT id_expediente, id_tramo FROM rol_taquilla WHERE id_expediente > 0'
 
     # Programas of each Pdo, as the page checks them.
     programas = {1: (1, 13), 2: (14, 25)}
 
-    # tramo is only used to work out Linea; it isn't a column of the file. {pdo}: only pdo_1 or pdo_2, as the Pdo asked.
+    # {pdo}: only pdo_1 or pdo_2, as the Pdo asked.
     report_columns = ('Expedte', 'Nombre', 'Linea', 'turno', 'descso', 'pdo_{pdo}', 'F_pdo')
 
     def get(self, request):
@@ -285,12 +290,23 @@ class PersonalVacacionesaExcelView(APIView):
             return Response({'detail': 'Debe capturar el Año.'}, status=status.HTTP_400_BAD_REQUEST)
         try:
             pdo = int(request.query_params.get('pdo', ''))
-            de, a = self.programas[pdo]
+            primero, ultimo = self.programas[pdo]
         except (ValueError, KeyError):
             return Response({'detail': 'El periodo debe ser 1 o 2'}, status=status.HTTP_400_BAD_REQUEST)
+        # Programa Inicial y Final (TxtPdo, TxtPdo2); a box left empty takes the Pdo's first or last programa.
+        try:
+            de = int(request.query_params.get('de') or primero)
+            a = int(request.query_params.get('a') or ultimo)
+        except ValueError:
+            return Response({'detail': 'Debe capturar el Programa Inicial y Final.'}, status=status.HTTP_400_BAD_REQUEST)
+        if not (primero <= de <= ultimo and primero <= a <= ultimo):
+            return Response({'detail': f'El periodo {pdo} debe ser del {primero} al {ultimo}'}, status=status.HTTP_400_BAD_REQUEST)
+        if de > a:
+            return Response({'detail': 'El Programa Inicial no puede ser mayor que el Final.'}, status=status.HTTP_400_BAD_REQUEST)
         rows = _fetch(self.sql.format(pdo=pdo), [anio, de, a])
+        tramos = {t['id_expediente']: t['id_tramo'] for t in _fetch(self.tramos_sql)}
         for row in rows:
-            tramo = (row['tramo'] or '').strip()
+            tramo = (tramos.get(row['Expedte']) or '').strip()
             row['Linea'] = f'L-{tramo[:2].lstrip("0")}' if tramo else None
         filename = f'Pdo_{pdo}_Del_Prog_{de}_Al_Prog_{a}_Personal_Y_Vacaciones.xls'
         columns = [c.format(pdo=pdo) for c in self.report_columns]
