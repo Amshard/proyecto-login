@@ -254,6 +254,38 @@ class CalificacionaExcelView(APIView):
         columns = list(rows[0]) if rows else []
         return _xls_response('Calificaciones.xls', 'Calificaciones', rows, columns)
 
+class RespaldaCalifaExcelView(APIView):
+    """GET: Rol-<N>-<año>-BD_Calificacion_taq.xls, a backup of calificacion_taq (with no rol vigente,
+    Rol-<año>-BD_Calificacion_taq_DespuesRolar.xls)."""
+
+    # cal_roles_enlinea repeats id_roles_enlinea on purpose, as the old system's backup.
+    sql = (
+        'SELECT id_expediente, id_años_cumplidos, cal_porantiguedad, id_faltas, cal_porfaltas, '
+        'id_retardos, cal_porretardos, monto_faltante_efec, cal_porfaltante_efec, '
+        'id_frecuencia, cal_porfrecuencia_fefec, amonestaciones, notas, suspensiones, '
+        'id_sanciones, cal_porsanciones, cal_pormerito, '
+        'id_roles_enlinea, '
+        'id_roles_enlinea AS cal_roles_enlinea, '
+        'id_roles_enturno, cal_roles_enturno, calificacion, id_permanencia, '
+        'usuario_alta, fecha_alta, usuario_modif, fecha_modif '
+        'FROM calificacion_taq '
+        'ORDER BY id_expediente '
+        
+    )
+
+    def get (self, request):
+        import datetime
+
+        rows = _fetch(self.sql)
+        columns = list(rows[0]) if rows else []
+        anio = datetime.date.today().year
+        vigente = _fetch('SELECT id_rol_anual FROM rolvigente')
+        if vigente:
+            filename = f'Rol-{vigente[0]["id_rol_anual"]}-{anio}-BD_Calificacion_taq.xls'
+        else:
+            filename = f'Rol-{anio}-BD_Calificacion_taq_DespuesRolar.xls'
+        return _xls_response (filename, 'RespaldaCalif', rows, columns)
+
 class PersonalVacacionesaExcelView(APIView):
     """GET ?anio=&pdo=&de=&a=: Pdo_<pdo>_Del_Prog_<de>_Al_Prog_<a>_Personal_Y_Vacaciones.xls, the people whose
     programa_vacacional of that year has its periodo from Programa de to a (Programa Inicial y Final). Pdo 1 is periodo1

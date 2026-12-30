@@ -175,6 +175,7 @@ export const getCalificacionaExcel = () => getArchivo('/calificaciones/excel/', 
 export const getRespaldaRolaExcel = () => getArchivoConNombre('respalda-rol/excel/', {});
 export const getSinCto = getRows<{ id_expediente: number; sincto: string }>('rol-taquilla/sincto');
 export const getRolVigenteaExcel = (anio: string) => getArchivo('/rolvigente/excel/', { anio });
+export const getRespaldaCalifaExcel = () => getArchivoConNombre('/respalda-calificacion/excel/', {});
 export const getRespaldaPersonalaExcel = () => getArchivoConNombre('respalda-personal/excel/', {});
 /* Pdo_<pdo>_Del_Prog_<de>_Al_Prog_<a>_Personal_Y_Vacaciones.xls: el personal con programa vacacional del Año en el
    Pdo (1: programas 1-12, 2: 14-25); regresa el archivo y el nombre que le da el servidor. */

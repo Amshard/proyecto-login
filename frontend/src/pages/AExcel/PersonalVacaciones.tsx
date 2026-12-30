@@ -1,4 +1,4 @@
-import { getPersonalVacacionesaExcel, getPersonalVacacionesReporte, type PersonalVacacionRep } from '../../api/catalogos';
+import { getPersonalVacacionesaExcel, getPersonalTaquillaConteo, getPersonalVacacionesReporte, type PersonalVacacionRep } from '../../api/catalogos';
 import type { Column } from '../../components/DataTable';
 import { descargaArchivo } from '../../utils/excel';
 import { ddmmyyyy } from '../../utils/fechas';
@@ -68,8 +68,10 @@ const columnasReporte = (programa: (r: PersonalVacacionRep) => string): Column<P
     return [
         { header: 'Expediente', cell: (r) => r.id_expediente, center: true },
         { header: 'Nombre', cell: (r) => r.nombre },
-        { header: 'Sexo', cell: (r) => r.sexo, center: true },
-        { header: 'Prejub.', cell: (r) => r.prejubilacion, center: true },
+        // Solo se escribe el Genero cuando es M.
+        { header: 'Genero', cell: (r) => (r.sexo?.trim().toUpperCase() === 'M' ? 'M' : ''), center: true },
+        // Solo se escribe Prejub cuando es Y.
+        { header: 'Prejub', cell: (r) => (r.prejubilacion?.trim().toUpperCase() === 'Y' ? 'Y' : ''), center: true },
         { header: 'Línea', cell: (r) => r.id_linea, center: true },
         // Tramo, sin encabezado.
         { header: '', cell: (r) => r.id_tramo, center: true },
@@ -97,7 +99,8 @@ const verReporte = async ([de, a]: string[]) => {
     rows.forEach((r, i) => acumulado.set(programa(r), i + 1));
     await openPdf({
         // El título lleva el total general.
-        title: `PERSONAL DE TAQUILLAS POR PERIODO VACACIONAL DEL AÑO: ${rows.length}`,
+        // El año es el de programa_vacacional_rep (el de sus filas).
+        title: `PERSONAL DE TAQUILLAS POR PERIODO VACACIONAL DEL AÑO: ${rows[0].id_año ?? ''}`,
         footerTitle: 'RptPerrs_Vacaciones.rpt',
         columns: columnasReporte(programa),
         rows,
@@ -131,5 +134,5 @@ const genera = async (valores: string[], elegida: number, todos: Record<string, 
 };
 
 export default function PersonalVacaciones() {
-    return <AExcelPage opcion="Personal Vacaciones" opciones={OPCIONES} lugares onGenera={genera} />;
+    return <AExcelPage opcion="Personal Vacaciones" getRegistros={getPersonalTaquillaConteo} opciones={OPCIONES} lugares onGenera={genera} />;
 }

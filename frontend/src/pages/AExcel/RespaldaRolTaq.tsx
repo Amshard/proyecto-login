@@ -1,4 +1,4 @@
-import { getRespaldaRolaExcel, getPersonalTaquillaConteo } from '../../api/catalogos';
+import { getRespaldaRolaExcel } from '../../api/catalogos';
 import { descargaArchivo } from '../../utils/excel';
 import AExcelPage from './AExcelPage';
 
@@ -14,7 +14,6 @@ export default function RespaldaRolTaq() {
     return (
         <AExcelPage
             opcion="Rol de Taquilla Vigente, Base de Datos a Excel"
-            getRegistros={getPersonalTaquillaConteo}
             anio={false}
             onGenera={genera}
             preguntaAlElegir="¿Desea generar el archivo BD_Rol_Taquilla.xls?"

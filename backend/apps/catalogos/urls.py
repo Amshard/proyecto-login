@@ -16,6 +16,7 @@ urlpatterns = [
     path('personal-respaldo/',views.PersonalRespaldoListView.as_view(), name='personal-respaldo'),
     path('personal-gaceta/', views.PersonalGacetaListView.as_view(), name='personal-gaceta'),
     path('personal-gaceta/califica/', views.CalificaProvisionalView.as_view(), name='personal-gaceta-califica'),
+    path('respalda-calificacion/excel/', views.RespaldaCalifaExcelView.as_view(), name='respalda-calificacion-excel'),
     path('taquillas/', views.TaquillaListView.as_view(), name='taquillas'),
     path('personal-vacaciones/excel/', views.PersonalVacacionesaExcelView.as_view(), name='personal-vacaciones-excel'),
     path('personal-vacaciones/reporte/', views.PersonalVacacionesReporteView.as_view(), name='personal-vacaciones-reporte'),
