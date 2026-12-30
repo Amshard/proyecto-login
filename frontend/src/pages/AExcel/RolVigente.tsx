@@ -1,11 +1,8 @@
 import { getPersonalTaquillaConteo, getRolVigenteaExcel } from '../../api/catalogos';
-import { descargaArchivo } from '../../utils/excel';
+import { descargaDelServidor } from '../../utils/excel';
 import AExcelPage from './AExcelPage';
 
-const genera = async ([anio]: string[]) => {
-    descargaArchivo('Rol_Vigente_para_Carga_WEB.xls', await getRolVigenteaExcel(anio));
-    return 'Se generó el archivo Rol_Vigente_para_Carga_WEB.xls';
-};
+const genera = ([anio]: string[]) => descargaDelServidor(getRolVigenteaExcel(anio), 'Rol_Vigente_para_Carga_WEB.xls');
 
 export default function RolVigente() {
     return (

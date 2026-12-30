@@ -1,14 +1,9 @@
 import { getRespaldaRolaExcel } from '../../api/catalogos';
-import { descargaArchivo } from '../../utils/excel';
+import { descargaDelServidor } from '../../utils/excel';
 import AExcelPage from './AExcelPage';
 
 // El servidor arma el nombre con el rol vigente y el año actual.
-const genera = async () => {
-    const { archivo, nombre } = await getRespaldaRolaExcel();
-    const nombreArchivo = nombre || 'BD_Rol_Taquilla.xls';
-    descargaArchivo(nombreArchivo, archivo)
-    return `Se generó ${nombreArchivo}`;
-};
+const genera = () => descargaDelServidor(getRespaldaRolaExcel(), 'BD_Rol_Taquilla.xls', 'Se generó');
 
 export default function RespaldaRolTaq() {
     return (

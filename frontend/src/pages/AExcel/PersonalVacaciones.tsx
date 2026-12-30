@@ -1,6 +1,6 @@
 import { getPersonalVacacionesaExcel, getPersonalTaquillaConteo, getPersonalVacacionesReporte, type PersonalVacacionRep } from '../../api/catalogos';
 import type { Column } from '../../components/DataTable';
-import { descargaArchivo } from '../../utils/excel';
+import { descargaDelServidor } from '../../utils/excel';
 import { ddmmyyyy } from '../../utils/fechas';
 import { openPdf } from '../../utils/openPdf';
 import AExcelPage, { type CampoExcel, type OpcionExcel } from './AExcelPage';
@@ -127,12 +127,9 @@ const genera = async (valores: string[], elegida: number, todos: Record<string, 
     const de = todos[`${reporte}-0`] ?? '';
     const a = todos[`${reporte}-1`] ?? '';
     // El servidor arma el nombre, como Pdo_1_Del_Prog_3_Al_Prog_5_Personal_Y_Vacaciones.xls.
-    const { archivo, nombre } = await getPersonalVacacionesaExcel(anio, pdo, de, a);
-    const nombreArchivo = nombre || 'Personal_Y_Vacaciones.xls';
-    descargaArchivo(nombreArchivo, archivo);
-    return `Se generó el archivo ${nombreArchivo}`;
+    return descargaDelServidor(getPersonalVacacionesaExcel(anio, pdo, de, a), 'Personal_Y_Vacaciones.xls');
 };
 
 export default function PersonalVacaciones() {
-    return <AExcelPage opcion="Personal Vacaciones" getRegistros={getPersonalTaquillaConteo} opciones={OPCIONES} lugares onGenera={genera} />;
+    return <AExcelPage opcion="Personal Vacaciones" getRegistros={getPersonalTaquillaConteo} opciones={OPCIONES} onGenera={genera} />;
 }

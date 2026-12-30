@@ -1,12 +1,9 @@
 import { getCalificacionaExcel, getCalificacionesConteo } from '../../api/catalogos';
-import { descargaArchivo } from '../../utils/excel';
+import { descargaDelServidor } from '../../utils/excel';
 import AExcelPage from './AExcelPage';
 
 // El servidor genera Calificaciones.xls con las calificaciones del personal de taquilla.
-const genera = async () => {
-    descargaArchivo('Calificaciones.xls', await getCalificacionaExcel());
-    return 'Se generó Calificaciones.xls';
-};
+const genera = () => descargaDelServidor(getCalificacionaExcel(), 'Calificaciones.xls', 'Se generó');
 
 export default function Calificaciones() {
     return (

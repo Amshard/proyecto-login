@@ -1,3 +1,5 @@
+import datetime
+
 from django.db import connection, transaction
 from django.http import HttpResponse
 from rest_framework import generics, status
@@ -179,6 +181,53 @@ class RolTaquillaOcupadosView(APIView):
             return Response({'ocupados': cursor.fetchone()[0]})
 
 
+def _error(detail):
+    """A 400 response with the text the page shows."""
+    return Response({'detail': detail}, status=status.HTTP_400_BAD_REQUEST)
+
+
+def _anio(request):
+    """The request's ?anio= as an int, or None if it is missing or not a number."""
+    try:
+        return int(request.query_params.get('anio', ''))
+    except ValueError:
+        return None
+
+
+def _linea(tramo):
+    """As the old system, the Linea comes from the tramo: "01" -> "L-1", "0A" -> "L-A", "12" -> "L-12"."""
+    tramo = (tramo or '').strip()
+    return f'L-{tramo[:2].lstrip("0")}' if tramo else None
+
+
+def _nombre_respaldo(base):
+    """A backup's file name: Rol-<rol vigente>-<current year>-<base>.xls, or with no rol vigente
+    Rol-<current year>-<base>_DespuesRolar.xls."""
+    anio = datetime.date.today().year
+    vigente = _fetch('SELECT id_rol_anual FROM rolvigente')
+    if vigente:
+        return f'Rol-{vigente[0]["id_rol_anual"]}-{anio}-{base}.xls'
+    return f'Rol-{anio}-{base}_DespuesRolar.xls'
+
+
+# Programas of each Período (Pdo), as the Personal Vacaciones page checks them.
+_PROGRAMAS = {1: (1, 13), 2: (14, 25)}
+
+
+class _TablaExcelView(APIView):
+    """GET: an .xls with the rows of `sql`, its columns in the order of the query."""
+
+    sql = ''
+    sheet = ''
+
+    def nombre_archivo(self):
+        raise NotImplementedError
+
+    def get(self, request):
+        rows = _fetch(self.sql)
+        return _xls_response(self.nombre_archivo(), self.sheet, rows, list(rows[0]) if rows else [])
+
+
 class PersonalTaquillaConteoView(APIView):
     """GET {registros}: how many rows cat_personal_taquilla has."""
 
@@ -210,27 +259,23 @@ class PersonalTaquillaExcelView(APIView):
         'WHERE p.id_expediente > 0 ORDER BY p.nombre'
     )
 
-    def get(self, request):
-        try:
-            anio = int(request.query_params.get('anio', ''))
-        except ValueError:
-            return Response({'detail': 'Debe capturar el Año.'}, status=status.HTTP_400_BAD_REQUEST)
-        rows = _fetch(self.sql, [anio])
-        for row in rows:
-            # As the old system, the Linea comes from the tramo: "01" -> "L-1", "0A" -> "L-A", "12" -> "L-12".
-            tramo = (row['tramo'] or '').strip()
-            row['Linea'] = f'L-{tramo[:2].lstrip("0")}' if tramo else None
-        return _xls_response('Personal_Taquillas.xls', 'Personal_Taquillas', rows, self.report_columns)
-
     # The report's columns, in order (the aliases of `sql`). Not `headers`: APIView uses that name.
     report_columns = (
         'Expediente', 'Nombre', 'Linea', 'tramo', 'taquilla', 'turno', 'descansos', 'categoria', 'Fecha_ingreso',
         'perma', 'calificacion', 'periodo1', 'fecha1', 'dias1', 'periodo2', 'fecha2', 'dias2', 'sexo', 'prejub', 'Obsv',
     )
 
+    def get(self, request):
+        anio = _anio(request)
+        if anio is None:
+            return _error('Debe capturar el Año.')
+        rows = _fetch(self.sql, [anio])
+        for row in rows:
+            row['Linea'] = _linea(row['tramo'])
+        return _xls_response('Personal_Taquillas.xls', 'Personal_Taquillas', rows, self.report_columns)
 
 
-class CalificacionaExcelView(APIView):
+class CalificacionaExcelView(_TablaExcelView):
     """GET: Calificaciones.xls, the calificacion_taq rows with each person's catalog data."""
 
     sql = (
@@ -248,13 +293,13 @@ class CalificacionaExcelView(APIView):
         'ORDER BY c.id_expediente'
     )
 
-    def get(self, request):
-        rows = _fetch(self.sql)
-        # The columns go in the order of the query's aliases.
-        columns = list(rows[0]) if rows else []
-        return _xls_response('Calificaciones.xls', 'Calificaciones', rows, columns)
+    sheet = 'Calificaciones'
 
-class RespaldaCalifaExcelView(APIView):
+    def nombre_archivo(self):
+        return 'Calificaciones.xls'
+
+
+class RespaldaCalifaExcelView(_TablaExcelView):
     """GET: Rol-<N>-<año>-BD_Calificacion_taq.xls, a backup of calificacion_taq (with no rol vigente,
     Rol-<año>-BD_Calificacion_taq_DespuesRolar.xls)."""
 
@@ -270,21 +315,12 @@ class RespaldaCalifaExcelView(APIView):
         'usuario_alta, fecha_alta, usuario_modif, fecha_modif '
         'FROM calificacion_taq '
         'ORDER BY id_expediente '
-        
     )
+    sheet = 'RespaldaCalif'
 
-    def get (self, request):
-        import datetime
+    def nombre_archivo(self):
+        return _nombre_respaldo('BD_Calificacion_taq')
 
-        rows = _fetch(self.sql)
-        columns = list(rows[0]) if rows else []
-        anio = datetime.date.today().year
-        vigente = _fetch('SELECT id_rol_anual FROM rolvigente')
-        if vigente:
-            filename = f'Rol-{vigente[0]["id_rol_anual"]}-{anio}-BD_Calificacion_taq.xls'
-        else:
-            filename = f'Rol-{anio}-BD_Calificacion_taq_DespuesRolar.xls'
-        return _xls_response (filename, 'RespaldaCalif', rows, columns)
 
 class PersonalVacacionesaExcelView(APIView):
     """GET ?anio=&pdo=&de=&a=: Pdo_<pdo>_Del_Prog_<de>_Al_Prog_<a>_Personal_Y_Vacaciones.xls, the people whose
@@ -309,40 +345,36 @@ class PersonalVacacionesaExcelView(APIView):
     # Linea comes from the tramo, as the old system worked it out by hand; the query above doesn't bring it.
     tramos_sql = 'SELECT id_expediente, id_tramo FROM rol_taquilla WHERE id_expediente > 0'
 
-    # Programas of each Pdo, as the page checks them.
-    programas = {1: (1, 13), 2: (14, 25)}
-
     # {pdo}: only pdo_1 or pdo_2, as the Pdo asked.
     report_columns = ('Expedte', 'Nombre', 'Linea', 'turno', 'descso', 'pdo_{pdo}', 'F_pdo')
 
     def get(self, request):
-        try:
-            anio = int(request.query_params.get('anio', ''))
-        except ValueError:
-            return Response({'detail': 'Debe capturar el Año.'}, status=status.HTTP_400_BAD_REQUEST)
+        anio = _anio(request)
+        if anio is None:
+            return _error('Debe capturar el Año.')
         try:
             pdo = int(request.query_params.get('pdo', ''))
-            primero, ultimo = self.programas[pdo]
+            primero, ultimo = _PROGRAMAS[pdo]
         except (ValueError, KeyError):
-            return Response({'detail': 'El periodo debe ser 1 o 2'}, status=status.HTTP_400_BAD_REQUEST)
+            return _error('El periodo debe ser 1 o 2')
         # Programa Inicial y Final (TxtPdo, TxtPdo2); a box left empty takes the Pdo's first or last programa.
         try:
             de = int(request.query_params.get('de') or primero)
             a = int(request.query_params.get('a') or ultimo)
         except ValueError:
-            return Response({'detail': 'Debe capturar el Programa Inicial y Final.'}, status=status.HTTP_400_BAD_REQUEST)
+            return _error('Debe capturar el Programa Inicial y Final.')
         if not (primero <= de <= ultimo and primero <= a <= ultimo):
-            return Response({'detail': f'El periodo {pdo} debe ser del {primero} al {ultimo}'}, status=status.HTTP_400_BAD_REQUEST)
+            return _error(f'El periodo {pdo} debe ser del {primero} al {ultimo}')
         if de > a:
-            return Response({'detail': 'El Programa Inicial no puede ser mayor que el Final.'}, status=status.HTTP_400_BAD_REQUEST)
+            return _error('El Programa Inicial no puede ser mayor que el Final.')
         rows = _fetch(self.sql.format(pdo=pdo), [anio, de, a])
         tramos = {t['id_expediente']: t['id_tramo'] for t in _fetch(self.tramos_sql)}
         for row in rows:
-            tramo = (tramos.get(row['Expedte']) or '').strip()
-            row['Linea'] = f'L-{tramo[:2].lstrip("0")}' if tramo else None
+            row['Linea'] = _linea(tramos.get(row['Expedte']))
         filename = f'Pdo_{pdo}_Del_Prog_{de}_Al_Prog_{a}_Personal_Y_Vacaciones.xls'
         columns = [c.format(pdo=pdo) for c in self.report_columns]
         return _xls_response(filename, 'Personal_Vacaciones', rows, columns)
+
 
 class PersonalVacacionesReporteView(APIView):
     """GET ?de=&a=: the rows of the Personal y Vacaciones report, programa_vacacional_rep with its periodo from
@@ -361,20 +393,17 @@ class PersonalVacacionesReporteView(APIView):
         ),
     }
 
-    # Programas of each Período, as the page checks them.
-    programas = {1: (1, 13), 2: (14, 25)}
-
     def get(self, request):
         try:
             de = int(request.query_params.get('de', ''))
             a = int(request.query_params.get('a', ''))
         except ValueError:
-            return Response({'detail': 'Debe capturar el Programa Inicial y Final.'}, status=status.HTTP_400_BAD_REQUEST)
-        pdo = next((p for p, (lo, hi) in self.programas.items() if lo <= de <= hi and lo <= a <= hi), None)
+            return _error('Debe capturar el Programa Inicial y Final.')
+        pdo = next((p for p, (lo, hi) in _PROGRAMAS.items() if lo <= de <= hi and lo <= a <= hi), None)
         if pdo is None:
-            return Response({'detail': 'El periodo debe ser del 1 al 13 o del 14 al 25'}, status=status.HTTP_400_BAD_REQUEST)
+            return _error('El periodo debe ser del 1 al 13 o del 14 al 25')
         if de > a:
-            return Response({'detail': 'El Programa Inicial no puede ser mayor que el Final.'}, status=status.HTTP_400_BAD_REQUEST)
+            return _error('El Programa Inicial no puede ser mayor que el Final.')
         # periodo1/periodo2 are 2-digit text ("02"), so the bounds go as 2-digit text too.
         rows = _fetch(self.sql[pdo], [f'{de:02d}', f'{a:02d}'])
         return Response({'periodo': pdo, 'rows': rows})
@@ -399,21 +428,21 @@ class RolvigenteaExcelView(APIView):
 
     report_columns = (
         'EXPEDIENTE', 'NOMBRE', 'LINEA', 'TURNO', 'DESCANSOS', 'CATEGORIA', 'PERIODO1', 'FECHA1', 'DIAS1',
-        'PERIODO2', 'FECHA2', 'DIAS2', 'TRAMO', 'TAQUILLA', 
+        'PERIODO2', 'FECHA2', 'DIAS2', 'TRAMO', 'TAQUILLA',
     )
 
     def get(self, request):
-        try:
-            anio = int(request.query_params.get('anio', ''))
-        except ValueError:
-            return Response({'detail': 'Debe capturar el Año.'}, status=status.HTTP_400_BAD_REQUEST)
+        anio = _anio(request)
+        if anio is None:
+            return _error('Debe capturar el Año.')
         rows = _fetch(self.sql, [anio])
         for row in rows:
-            tramo = (row['TRAMO'] or '').strip()
-            row['LINEA'] = f'L-{tramo[:2].lstrip("0")}' if tramo else None
+            row['LINEA'] = _linea(row['TRAMO'])
         return _xls_response('Rol_Vigente_para_Carga_WEB.xls', 'RolVigente', rows, self.report_columns)
 
-class RespaldaRolaExcelView(APIView):
+
+class RespaldaRolaExcelView(_TablaExcelView):
+    """GET: Rol-<N>-<año>-BD_Rol_Taquilla.xls, a backup of rol_taquilla."""
 
     sql = (
         'SELECT numero, id_tramo, lugar, id_taquilla, turno, id_expediente, categoria, '
@@ -423,22 +452,14 @@ class RespaldaRolaExcelView(APIView):
     'ORDER BY numero '
     )
 
-    def get (self, request):
-        import datetime
+    sheet = 'Respaldo Rol'
 
-        rows = _fetch(self.sql)
-        columns = list(rows[0]) if rows else []
-        # File name carries the rol vigente number and the current year, e.g. Rol-4-2026-BD_cat_personal_Taquilla.xls;
-        # with no rol vigente: Rol-2026-BD_cat_personal_Taquilla_DespuesRolar.xls.
-        anio = datetime.date.today().year
-        vigente = _fetch('SELECT id_rol_anual FROM rolvigente')
-        if vigente:
-            filename = f'Rol-{vigente[0]["id_rol_anual"]}-{anio}-BD_Rol_Taquilla.xls'
-        else:
-            filename = f'Rol-{anio}-BD_Rol_Taquilla_DespuesRolar.xls'
-        return _xls_response (filename, 'Respaldo Rol', rows, columns)
+    def nombre_archivo(self):
+        return _nombre_respaldo('BD_Rol_Taquilla')
 
-class RespaldaPersonalaExcelView(APIView):
+
+class RespaldaPersonalaExcelView(_TablaExcelView):
+    """GET: Rol-<N>-<año>-BD_cat_personal_Taquilla.xls, a backup of cat_personal_taquilla."""
 
     sql = (
             'SELECT id_expediente, nombre, fecha_ingreso, prejubilacion, '
@@ -448,22 +469,14 @@ class RespaldaPersonalaExcelView(APIView):
         'ORDER BY id_expediente '
     )
 
-    def get (self, request):
-        import datetime
+    sheet = 'Respaldo Rol'
 
-        rows = _fetch(self.sql)
-        columns = list(rows[0]) if rows else []
-        anio = datetime.date.today().year
-        vigente = _fetch('SELECT id_rol_anual FROM rolvigente')
-        if vigente:
-            filename = f'Rol-{vigente[0]["id_rol_anual"]}-{anio}-BD_cat_personal_Taquilla.xls'
-        else:
-            filename = f'Rol-{anio}-BD_cat_personal_Taquilla_DespuesRolar.xls'
-        return _xls_response (filename, 'Respaldo Rol', rows, columns)
+    def nombre_archivo(self):
+        return _nombre_respaldo('BD_cat_personal_Taquilla')
+
 
 def _xls_response(filename, sheet, rows, headers):
     """An Excel 97-2003 (.xls) download: a header row, then one row per dict; dates show as dd/mm/yyyy, empty values as --."""
-    import datetime
     import io
 
     import xlwt  # Imported here so the server still starts if xlwt is missing from the venv.

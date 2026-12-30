@@ -1,21 +1,17 @@
 import { getRespaldaCalifaExcel } from '../../api/catalogos';
-import { descargaArchivo } from '../../utils/excel';
+import { descargaDelServidor } from '../../utils/excel';
 import AExcelPage from './AExcelPage';
 
-const genera = async () => {
-    const { archivo, nombre } = await getRespaldaCalifaExcel();
-    const nombreArchivo = nombre || 'BD_Calificacion_taq.xls';
-    descargaArchivo(nombreArchivo, archivo)
-    return `Se generó ${nombreArchivo}`;   
-};
+// El servidor arma el nombre con el rol vigente y el año actual.
+const genera = () => descargaDelServidor(getRespaldaCalifaExcel(), 'BD_Calificacion_taq.xls', 'Se generó');
 
 export default function RespaldaCalif() {
     return (
         <AExcelPage
-            opcion="Calificaciones, Base de Datos a Excel" 
+            opcion="Calificaciones, Base de Datos a Excel"
             anio={false}
             onGenera={genera}
-            preguntaAlElegir="¿Desea generar el archivo BD_Calificacion_taq.xls?" 
+            preguntaAlElegir="¿Desea generar el archivo BD_Calificacion_taq.xls?"
         />
     );
 }

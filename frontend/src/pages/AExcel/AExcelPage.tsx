@@ -1,8 +1,7 @@
 import { useEffect, useState } from 'react';
 import { apiErrorMessage } from '../../api/catalogos';
 import CatalogoLayout from '../../components/CatalogoLayout';
-import { RadioOption, SideButtons } from '../Procesos/ProcesoControls';
-import { useSinLugaresOcupados } from '../Procesos/useLugaresOcupados';
+import { RadioOption } from '../Procesos/ProcesoControls';
 import '../Procesos/Procesos.css';
 import './AExcel.css';
 
@@ -20,7 +19,6 @@ export interface OpcionExcel {
     label: string;
     campos?: CampoExcel[];
     titulo?: string;
-    boton?: string;
     /** Al elegir esta opción se hace esta pregunta y, si se acepta, se genera (como preguntaAlElegir, solo para ella). */
     pregunta?: string;
 }
@@ -31,9 +29,7 @@ interface AExcelPageProps {
     opcion: string;
     anio?: boolean;
     opciones?: OpcionExcel[];
-    /** Shows the occupied rol_taquilla places in Registros instead of 0. */
-    lugares?: boolean;
-    /** Trae el número que se muestra en Registros, en lugar del de `lugares`. */
+    /** Trae el número que se muestra en Registros (si no, muestra 0). */
     getRegistros?: () => Promise<number>;
     /** Genera el Excel de la opción elegida con lo capturado en sus campos; regresa el texto para Mensaje. */
     onGenera?: (valores: string[], elegida: number, todos: Record<string, string>) => Promise<string>;
@@ -47,7 +43,6 @@ export default function AExcelPage({
     opcion,
     anio = true,
     opciones,
-    lugares = false,
     getRegistros,
     onGenera,
     preguntaAlElegir,
@@ -57,7 +52,6 @@ export default function AExcelPage({
     const [elegida, setElegida] = useState<number | null>(null);
     const [valores, setValores] = useState<Record<string, string>>({});
     const [mensaje, setMensaje] = useState('');
-    const [ocupados] = useSinLugaresOcupados();
     const [registros, setRegistros] = useState(0);
 
     useEffect(() => {
@@ -86,9 +80,8 @@ export default function AExcelPage({
         return false;
     };
 
-    const genera = async (elegida: number | null, pregunta?: string) => {
-        if (elegida === null || !onGenera) return;
-        if (!revisa()) return;
+    const genera = async (elegida: number, pregunta: string) => {
+        if (!onGenera || !revisa()) return;
         const campos = lista[elegida].campos ?? [];
         const capturados = campos.map((_, j) => valores[`${elegida}-${j}`] ?? '');
         const falta = campos.findIndex((c, j) =>
@@ -99,7 +92,7 @@ export default function AExcelPage({
             window.alert(`Debe capturar el campo ${label}${valida ? '' : ` (${digitos} dígitos)`}.`);
             return;
         }
-        if (pregunta && !window.confirm(pregunta)) return;
+        if (!window.confirm(pregunta)) return;
         setMensaje('Generando...');
         try {
             // `todos`: lo capturado en todas las opciones (por `${opción}-${campo}`), por si se usan campos de otra.
@@ -128,18 +121,16 @@ export default function AExcelPage({
         );
     };
 
-    // Con preguntaAlElegir, la opción queda marcada mientras se revisan los campos, se pregunta y se genera; al final
-    // se desmarca para poder elegirla otra vez.
-    const generaAlElegir = async (i: number, pregunta: string) => {
-        await genera(i, pregunta);
-        setElegida(null);
-    };
-
+    /* Al elegir una opción con pregunta, queda marcada mientras se revisan los campos, se pregunta y se genera; al
+       final se desmarca para poder elegirla otra vez. Se espera a que se pinte marcada antes de preguntar. */
     const elige = (i: number) => {
         setElegida(i);
-        // Se espera a que se pinte la opción marcada antes de mostrar la pregunta.
         const pregunta = lista[i].pregunta ?? preguntaAlElegir;
-        if (pregunta) setTimeout(() => void generaAlElegir(i, pregunta), 0);
+        if (pregunta)
+            setTimeout(async () => {
+                await genera(i, pregunta);
+                setElegida(null);
+            }, 0);
     };
 
     const radio = (op: OpcionExcel, i: number) => (
@@ -152,15 +143,7 @@ export default function AExcelPage({
             hideTabs
             pageClassName="stc-para-calificacion"
             statusLabel="Menú A Excel"
-            count={getRegistros ? registros : lugares ? ocupados : 0}
-            // Ya no hay botón Genera en Excel: solo se muestra el botón propio de una opción (como Ver Reporte).
-            actions={
-                elegida !== null &&
-                !preguntaAlElegir &&
-                lista[elegida].boton && (
-                    <SideButtons buttons={[{ label: lista[elegida].boton, onClick: () => void genera(elegida) }]} />
-                )
-            }
+            count={registros}
         >
             <fieldset className="stc-report-options stc-rol-options stc-rol-options-wide">
                 <legend className="stc-report-options-title">A Excel</legend>

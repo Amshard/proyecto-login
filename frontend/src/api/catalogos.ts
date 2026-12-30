@@ -143,9 +143,9 @@ export const getPersonalGaceta = getRows<PersonalGaceta>('personal-gaceta');
 export const getRolTaquilla = getRows<RolTaquilla>('rol-taquilla');
 export const getLugaresOcupados = async () =>
     (await api.get<{ ocupados: number }>('/rol-taquilla/ocupados/')).data.ocupados;
-/* Pide un archivo (como un Excel) y lo regresa como Blob. Si el servidor responde con error, su JSON también llega
-   como Blob, así que se convierte para que apiErrorMessage pueda leer el detalle. */
-const getArchivoConNombre = async (path: string, params: Record<string, string>) => {
+/* Pide un archivo (como un Excel) y lo regresa como Blob con el nombre que le da el servidor. Si el servidor responde
+   con error, su JSON también llega como Blob, así que se convierte para que apiErrorMessage pueda leer el detalle. */
+const getArchivo = async (path: string, params: Record<string, string>) => {
     try {
         const respuesta = await api.get<Blob>(path, { params, responseType: 'blob' });
         // El nombre que el servidor le da al archivo (Content-Disposition: attachment; filename="...").
@@ -164,24 +164,20 @@ const getArchivoConNombre = async (path: string, params: Record<string, string>)
     }
 };
 
-const getArchivo = async (path: string, params: Record<string, string>) =>
-    (await getArchivoConNombre(path, params)).archivo;
-
 // Personal_Taquillas.xls: el personal, su lugar en el rol y su programa vacacional del año.
 export const getPersonalTaquillaExcel = (anio: string) => getArchivo('/personal-taquilla/excel/', { anio });
 // Calificaciones.xls: las calificaciones de calificacion_taq con los datos del catálogo de personal.
 export const getCalificacionaExcel = () => getArchivo('/calificaciones/excel/', {});
-// Rol-<N>-<año actual>-BD_cat_personal_Taquilla.xls: respaldo de rol_taquilla; regresa el archivo y su nombre.
-export const getRespaldaRolaExcel = () => getArchivoConNombre('respalda-rol/excel/', {});
+// Respaldos: Rol-<N>-<año actual>-BD_<tabla>.xls (o Rol-<año>-BD_<tabla>_DespuesRolar.xls sin rol vigente).
+export const getRespaldaRolaExcel = () => getArchivo('/respalda-rol/excel/', {});
 export const getSinCto = getRows<{ id_expediente: number; sincto: string }>('rol-taquilla/sincto');
 export const getRolVigenteaExcel = (anio: string) => getArchivo('/rolvigente/excel/', { anio });
-export const getRespaldaCalifaExcel = () => getArchivoConNombre('/respalda-calificacion/excel/', {});
-export const getRespaldaPersonalaExcel = () => getArchivoConNombre('respalda-personal/excel/', {});
+export const getRespaldaCalifaExcel = () => getArchivo('/respalda-calificacion/excel/', {});
+export const getRespaldaPersonalaExcel = () => getArchivo('/respalda-personal/excel/', {});
 /* Pdo_<pdo>_Del_Prog_<de>_Al_Prog_<a>_Personal_Y_Vacaciones.xls: el personal con programa vacacional del Año en el
-   Pdo (1: programas 1-12, 2: 14-25); regresa el archivo y el nombre que le da el servidor. */
-// de y a: Programa Inicial y Final; vacíos, el servidor toma todo el Pdo.
+   Pdo (1: programas 1-13, 2: 14-25), del Programa Inicial (de) al Final (a); vacíos, el servidor toma todo el Pdo. */
 export const getPersonalVacacionesaExcel = (anio: string, pdo: string, de: string, a: string) =>
-    getArchivoConNombre('personal-vacaciones/excel/', { anio, pdo, de, a });
+    getArchivo('/personal-vacaciones/excel/', { anio, pdo, de, a });
 // Una fila de programa_vacacional_rep (el reporte Personal y Vacaciones).
 export interface PersonalVacacionRep {
     id_expediente: number;
@@ -202,7 +198,7 @@ export interface PersonalVacacionRep {
     fecha_ini2: string | null;
     dias2: string | null;
 }
-// Reporte Personal y Vacaciones del Programa Inicial al Final; el servidor dice de qué Período es (1: 1-12, 2: 14-25).
+// Reporte Personal y Vacaciones del Programa Inicial al Final; el servidor dice de qué Período es (1: 1-13, 2: 14-25).
 export const getPersonalVacacionesReporte = async (de: string, a: string) =>
     (await api.get<{ periodo: 1 | 2; rows: PersonalVacacionRep[] }>('/personal-vacaciones/reporte/', { params: { de, a } }))
         .data;
